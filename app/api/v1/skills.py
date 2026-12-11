@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import func, select
 
-from app.api.deps import DB, CurrentUserDep, ListQuery, paginate
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
 from app.api.helpers import apply_patch, get_or_404
 from app.core.errors import AppError
 from app.models.employee import employee_skills
@@ -39,6 +39,21 @@ async def _check_name(db, name: str, exclude_id: str | None = None) -> None:
         raise AppError(409, "Skill already exists", fields={"name": "already in use"})
 
 
+async def list_skills_core(
+    db,
+    params: ListParams,
+    status: str | None = None,
+    category: str | None = None,
+) -> Page[SkillOut]:
+    stmt = select(Skill)
+    if status:
+        stmt = stmt.where(Skill.status == status)
+    if category:
+        stmt = stmt.where(Skill.category == category)
+    rows, meta = await paginate(db, stmt, Skill, params, [Skill.name, Skill.category, Skill.description])
+    return Page(data=await skill_outs(db, rows), meta=meta)
+
+
 @router.get("/skills", response_model=Page[SkillOut])
 async def list_skills(
     db: DB,
@@ -47,13 +62,7 @@ async def list_skills(
     status: str | None = Query(None),
     category: str | None = Query(None),
 ):
-    stmt = select(Skill)
-    if status:
-        stmt = stmt.where(Skill.status == status)
-    if category:
-        stmt = stmt.where(Skill.category == category)
-    rows, meta = await paginate(db, stmt, Skill, params, [Skill.name, Skill.category, Skill.description])
-    return Page(data=await skill_outs(db, rows), meta=meta)
+    return await list_skills_core(db, params, status=status, category=category)
 
 
 @router.post("/skills", response_model=SkillOut, status_code=201)

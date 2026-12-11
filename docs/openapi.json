@@ -45,6 +45,1039 @@
         }
       }
     },
+    "/api/v1/employees/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Employees",
+        "description": "CSV of employees matching the same filters as `GET /employees`.",
+        "operationId": "export_employees_api_v1_employees_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departmentid"
+            }
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Teamid"
+            }
+          },
+          {
+            "name": "managerId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Managerid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Assets",
+        "description": "CSV of assets matching the same filters as `GET /assets`.",
+        "operationId": "export_assets_api_v1_assets_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "assignedToId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assignedtoid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/candidates/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Candidates",
+        "description": "CSV of candidates matching the same filters as `GET /candidates`.",
+        "operationId": "export_candidates_api_v1_candidates_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jobid"
+            }
+          },
+          {
+            "name": "recruiterId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Recruiterid"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/jobs/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Jobs",
+        "description": "CSV of jobs matching the same filters as `GET /jobs`.",
+        "operationId": "export_jobs_api_v1_jobs_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Clientid"
+            }
+          },
+          {
+            "name": "departmentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Departmentid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tickets/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Tickets",
+        "description": "CSV of tickets matching the same filters as `GET /tickets`.",
+        "operationId": "export_tickets_api_v1_tickets_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "priority",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Priority"
+            }
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "name": "slaStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Slastatus"
+            }
+          },
+          {
+            "name": "assigneeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Assigneeid"
+            }
+          },
+          {
+            "name": "employeeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Employeeid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Skills",
+        "description": "CSV of skills matching the same filters as `GET /skills`.",
+        "operationId": "export_skills_api_v1_skills_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/export": {
+      "get": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Export Clients",
+        "description": "CSV of clients matching the same filters as `GET /clients`.",
+        "operationId": "export_clients_api_v1_clients_export_get",
+        "parameters": [
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Same format as the list endpoint",
+              "default": "-createdAt",
+              "title": "Sort"
+            },
+            "description": "Same format as the list endpoint"
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Same as the list endpoint's search",
+              "title": "Search"
+            },
+            "description": "Same as the list endpoint's search"
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "CSV file (UTF-8 with BOM)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/csv": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/import": {
+      "post": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Import Employees",
+        "description": "Bulk-create employees. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Employee Code, First Name, Last Name, Email, Title, Role, Department, Team, Join Date. Department, Team (within that department), Manager (employee code, email or full name; may be another row of the same file) and Skills are given by name. Unknown names are reported, never auto-created.",
+        "operationId": "import_employees_api_v1_employees_import_post",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate only; nothing is written",
+              "default": false,
+              "title": "Dryrun"
+            },
+            "description": "Validate only; nothing is written"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_employees_api_v1_employees_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/assets/import": {
+      "post": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Import Assets",
+        "description": "Bulk-create assets. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Name, Serial Number, Category, Purchase Date, Warranty Expiry. `Assigned To` (employee code, email or full name) assigns the asset and sets its status to Assigned.",
+        "operationId": "import_assets_api_v1_assets_import_post",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate only; nothing is written",
+              "default": false,
+              "title": "Dryrun"
+            },
+            "description": "Validate only; nothing is written"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_assets_api_v1_assets_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/skills/import": {
+      "post": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Import Skills",
+        "description": "Bulk-create skills. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.",
+        "operationId": "import_skills_api_v1_skills_import_post",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate only; nothing is written",
+              "default": false,
+              "title": "Dryrun"
+            },
+            "description": "Validate only; nothing is written"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_skills_api_v1_skills_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clients/import": {
+      "post": {
+        "tags": [
+          "import-export"
+        ],
+        "summary": "Import Clients",
+        "description": "Bulk-create clients. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.",
+        "operationId": "import_clients_api_v1_clients_import_post",
+        "parameters": [
+          {
+            "name": "dryRun",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Validate only; nothing is written",
+              "default": false,
+              "title": "Dryrun"
+            },
+            "description": "Validate only; nothing is written"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_clients_api_v1_clients_import_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/departments": {
       "get": {
         "tags": [
@@ -1422,6 +2455,48 @@
             }
           }
         }
+      },
+      "delete": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Delete Task",
+        "operationId": "delete_task_api_v1_employees__employeeId__onboarding_tasks__taskId__delete",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Employeeid"
+            }
+          },
+          {
+            "name": "taskId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Taskid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/employees/{employeeId}/offboarding-steps": {
@@ -1523,6 +2598,48 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "employees"
+        ],
+        "summary": "Delete Step",
+        "operationId": "delete_step_api_v1_employees__employeeId__offboarding_steps__stepId__delete",
+        "parameters": [
+          {
+            "name": "employeeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Employeeid"
+            }
+          },
+          {
+            "name": "stepId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Stepid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -4130,6 +5247,49 @@
         }
       }
     },
+    "/api/v1/jobs/{jobId}/publish": {
+      "post": {
+        "tags": [
+          "jobs"
+        ],
+        "summary": "Publish Job",
+        "description": "Opens a Closed or On Hold job for applications (jobs have no separate draft status).\n\n409 if it is already Open; 422 if `closingDate` is in the past (update it first). A `postedDate`\nin the future is moved to today.",
+        "operationId": "publish_job_api_v1_jobs__jobId__publish_post",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Jobid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/jobs/{jobId}/applicants": {
       "get": {
         "tags": [
@@ -6337,6 +7497,66 @@
           "file"
         ],
         "title": "Body_add_attachment_api_v1_tickets__ticketId__attachments_post"
+      },
+      "Body_import_assets_api_v1_assets_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_assets_api_v1_assets_import_post"
+      },
+      "Body_import_clients_api_v1_clients_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_clients_api_v1_clients_import_post"
+      },
+      "Body_import_employees_api_v1_employees_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_employees_api_v1_employees_import_post"
+      },
+      "Body_import_skills_api_v1_skills_import_post": {
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary",
+            "contentMediaType": "application/octet-stream",
+            "title": "File"
+          }
+        },
+        "type": "object",
+        "required": [
+          "file"
+        ],
+        "title": "Body_import_skills_api_v1_skills_import_post"
       },
       "Body_upload_document_api_v1_candidates__candidateId__documents_post": {
         "properties": {
@@ -9261,6 +10481,42 @@
         "type": "object",
         "title": "HTTPValidationError"
       },
+      "ImportReport": {
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "title": "Dryrun"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "valid": {
+            "type": "integer",
+            "title": "Valid"
+          },
+          "created": {
+            "type": "integer",
+            "title": "Created"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/RowError"
+            },
+            "type": "array",
+            "title": "Errors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "dryRun",
+          "total",
+          "valid",
+          "created",
+          "errors"
+        ],
+        "title": "ImportReport"
+      },
       "InterviewIn": {
         "properties": {
           "candidateId": {
@@ -10234,20 +11490,57 @@
       },
       "OffboardingStepPatch": {
         "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "in-progress",
-              "completed"
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "in-progress",
+                  "completed"
+                ]
+              },
+              {
+                "type": "null"
+              }
             ],
             "title": "Status"
+          },
+          "ownerId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ownerid"
           }
         },
         "type": "object",
-        "required": [
-          "status"
-        ],
         "title": "OffboardingStepPatch"
       },
       "OfferIn": {
@@ -10670,15 +11963,64 @@
       },
       "OnboardingTaskPatch": {
         "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
           "completed": {
-            "type": "boolean",
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Completed"
+          },
+          "dueDate": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duedate"
+          },
+          "assigneeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigneeid"
           }
         },
         "type": "object",
-        "required": [
-          "completed"
-        ],
         "title": "OnboardingTaskPatch"
       },
       "PageMeta": {
@@ -11279,6 +12621,35 @@
           "name"
         ],
         "title": "Ref"
+      },
+      "RowError": {
+        "properties": {
+          "row": {
+            "type": "integer",
+            "title": "Row"
+          },
+          "field": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "row",
+          "message"
+        ],
+        "title": "RowError"
       },
       "SkillIn": {
         "properties": {

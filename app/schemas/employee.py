@@ -61,8 +61,7 @@ class OnboardingTaskOut(CamelModel):
     assignee: Ref | None
 
 
-class OnboardingTaskPatch(CamelModel):
-    completed: bool
+OnboardingTaskPatch = partial(OnboardingTaskIn, "OnboardingTaskPatch")
 
 
 class OffboardingStepIn(CamelModel):
@@ -82,8 +81,7 @@ class OffboardingStepOut(CamelModel):
     owner: Ref
 
 
-class OffboardingStepPatch(CamelModel):
-    status: OffboardingStatus
+OffboardingStepPatch = partial(OffboardingStepIn, "OffboardingStepPatch")
 
 
 class PermissionItemIn(CamelModel):

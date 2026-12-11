@@ -5,6 +5,7 @@ from app.api.v1 import (
     candidates,
     clients,
     dashboard,
+    data_transfer,
     documents,
     employees,
     files,
@@ -19,6 +20,8 @@ from app.api.v1 import (
 
 api_router = APIRouter()
 api_router.include_router(meta.router)
+# before the resource routers: /employees/export must win over /employees/{employeeId}
+api_router.include_router(data_transfer.router)
 api_router.include_router(org.router)
 api_router.include_router(employees.router)
 api_router.include_router(documents.router)

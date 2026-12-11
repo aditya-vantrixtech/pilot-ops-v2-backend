@@ -31,6 +31,7 @@ TAGS = [
     ("interviews", "Interviews"),
     ("offers", "Offers"),
     ("dashboard", "Dashboards"),
+    ("import-export", "Import & export (CSV)"),
     ("files", "Files"),
 ]
 
@@ -110,6 +111,10 @@ def collapse(text: str | None) -> str:
     return " ".join((text or "").split())
 
 
+def _is_file(op: dict) -> bool:
+    return "download" in op["operationId"] or "export" in op["operationId"]
+
+
 def response_line(op: dict) -> str:
     out = []
     for code, r in op["responses"].items():
@@ -121,10 +126,10 @@ def response_line(op: dict) -> str:
         elif "application/json" in content and content["application/json"].get("schema"):
             sch = content["application/json"]["schema"]
             if sch == {}:
-                out.append(f"`{code}` file download (binary)" if "download" in op["operationId"] else f"`{code}` JSON")
+                out.append(f"`{code}` file download (binary)" if _is_file(op) else f"`{code}` JSON")
             else:
                 out.append(f"`{code}` `{ts(sch)}`")
-        elif "download" in op["operationId"]:
+        elif _is_file(op):
             out.append(f"`{code}` file download (binary)")
         else:
             out.append(f"`{code}` JSON")
@@ -178,6 +183,8 @@ def main() -> None:
             by_tag.setdefault(tag, []).append((method.upper(), path.removeprefix("/api/v1"), op))
 
     total = sum(len(v) for v in by_tag.values())
+    unknown = set(by_tag) - {t for t, _ in TAGS}
+    assert not unknown, f"add these tags to TAGS: {unknown}"
     out: list[str] = []
     out.append("# Ops Pilot API reference\n")
     out.append(

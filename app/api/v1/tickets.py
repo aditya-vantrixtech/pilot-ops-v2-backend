@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import APIRouter, File, Query, Response, UploadFile
 from sqlalchemy import func, select
 
-from app.api.deps import DB, CurrentUserDep, ListQuery, paginate
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
 from app.api.helpers import actor_refs, apply_patch, get_or_404, validate_refs
 from app.core.errors import AppError, not_found
 from app.models.employee import Employee
@@ -106,18 +106,16 @@ async def _touch(db, ticket_id: str) -> None:
 
 
 # ---- collection -------------------------------------------------------------
-@router.get("/tickets", response_model=Page[TicketOut])
-async def list_tickets(
-    db: DB,
-    params: ListQuery,
-    _u: CurrentUserDep,
-    status: str | None = Query(None),
-    priority: str | None = Query(None),
-    type: str | None = Query(None),
-    sla: str | None = Query(None, alias="slaStatus"),
-    assignee_id: str | None = Query(None, alias="assigneeId"),
-    employee_id: str | None = Query(None, alias="employeeId"),
-):
+async def list_tickets_core(
+    db,
+    params: ListParams,
+    status: str | None = None,
+    priority: str | None = None,
+    type: str | None = None,
+    sla: str | None = None,
+    assignee_id: str | None = None,
+    employee_id: str | None = None,
+) -> Page[TicketOut]:
     """`slaStatus` is one of "Within SLA", "Breached", "Completed". `employeeId` filters by requester."""
     stmt = select(Ticket).options(*ticket_load_options())
     if status:
@@ -138,6 +136,22 @@ async def list_tickets(
         db, stmt, Ticket, params, [Ticket.id, Ticket.subject, Ticket.description]
     )
     return Page(data=await _outs(db, rows), meta=meta)
+
+
+@router.get("/tickets", response_model=Page[TicketOut])
+async def list_tickets(
+    db: DB,
+    params: ListQuery,
+    _u: CurrentUserDep,
+    status: str | None = Query(None),
+    priority: str | None = Query(None),
+    type: str | None = Query(None),
+    sla: str | None = Query(None, alias="slaStatus"),
+    assignee_id: str | None = Query(None, alias="assigneeId"),
+    employee_id: str | None = Query(None, alias="employeeId"),
+):
+    """`slaStatus` is one of "Within SLA", "Breached", "Completed". `employeeId` filters by requester."""
+    return await list_tickets_core(db, params, status=status, priority=priority, type=type, sla=sla, assignee_id=assignee_id, employee_id=employee_id)
 
 
 # Declared before /tickets/{ticketId} so "summary" is not read as an id.

@@ -73,6 +73,14 @@ alembic/versions/      migrations (one per phase)
 - Added: create/update/delete for departments and teams; `POST` for onboarding tasks and offboarding
   steps; `GET`/`DELETE` for interviews; `GET` for a single offer; `GET` lists for employee and
   candidate documents.
+- Onboarding tasks and offboarding steps can be fully edited (`PATCH`, any field) and deleted (`DELETE`).
+- `POST /jobs/{id}/publish` opens a Closed / On Hold job (409 if already Open; 422 if `closingDate` has passed).
+- CSV export: `GET /{employees,assets,candidates,jobs,tickets,skills,clients}/export`, same filters as the list.
+  CSV import: `POST /{employees,assets,skills,clients}/import` (`?dryRun=true` to validate). Import uses names,
+  not ids (department, team, manager, skills, assigned-to), validates every row first and is all-or-nothing;
+  the response lists every problem with its spreadsheet row number. Headers match the export, so an exported
+  file can be edited and re-imported. Cells starting with `= + - @` are prefixed with `'` on export (CSV
+  injection guard) and unprefixed on import.
 - `PUT /employees/{id}/permissions` upserts (unknown id + `name` creates).
 - Asset status and assignee stay consistent (assigned <=> status `Assigned`); one open assignment per asset.
 - Offers: only a Released offer can be accepted/rejected/expired; terms are editable only in Draft.

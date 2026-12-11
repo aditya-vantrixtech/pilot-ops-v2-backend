@@ -3,7 +3,7 @@
 Generated from the running app (`python scripts/gen_api_docs.py`). Source of truth for the contract is the
 OpenAPI schema: live at `/openapi.json` and `/docs`, and saved as `docs/openapi.json` (feed it to `openapi-typescript` to generate FE types).
 
-**106 endpoints.** Base URL `http://localhost:8000/api/v1` (except `/health`).
+**120 endpoints.** Base URL `http://localhost:8000/api/v1` (except `/health`).
 
 ## Conventions
 
@@ -177,6 +177,10 @@ Soft delete: the employee is kept (documents, history, references) and set inact
 - **Body** (JSON): `OnboardingTaskPatch`
 - **Response**: `200` `OnboardingTask`
 
+#### `DELETE /employees/{employeeId}/onboarding-tasks/{taskId}`
+
+- **Response**: `204` No Content
+
 #### `POST /employees/{employeeId}/offboarding-steps`
 
 - **Body** (JSON): `OffboardingStepInput`
@@ -186,6 +190,10 @@ Soft delete: the employee is kept (documents, history, references) and set inact
 
 - **Body** (JSON): `OffboardingStepPatch`
 - **Response**: `200` `OffboardingStep`
+
+#### `DELETE /employees/{employeeId}/offboarding-steps/{stepId}`
+
+- **Response**: `204` No Content
 
 #### `PUT /employees/{employeeId}/permissions`
 
@@ -435,6 +443,12 @@ Edit, reassign and change status. A priority change recomputes dueAt from creati
 
 - **Response**: `204` No Content
 
+#### `POST /jobs/{jobId}/publish`
+
+Opens a Closed or On Hold job for applications (jobs have no separate draft status). 409 if it is already Open; 422 if `closingDate` is in the past (update it first). A `postedDate` in the future is moved to today.
+
+- **Response**: `200` `Job`
+
 #### `GET /jobs/{jobId}/applicants`
 
 - **Query**: standard list params (`page`, `pageSize`, `sort`, `search`)
@@ -610,6 +624,119 @@ Headcount (excluding inactive) per department, largest first; empty departments 
 #### `GET /recruitment/dashboard`
 
 - **Response**: `200` `RecruitmentDashboard`
+
+### Import & export (CSV)
+
+#### `GET /employees/export`
+
+CSV of employees matching the same filters as `GET /employees`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `departmentId`?: string
+- **Query** `teamId`?: string
+- **Query** `managerId`?: string
+- **Query** `status`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /assets/export`
+
+CSV of assets matching the same filters as `GET /assets`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `category`?: string
+- **Query** `status`?: string
+- **Query** `assignedToId`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /candidates/export`
+
+CSV of candidates matching the same filters as `GET /candidates`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `status`?: string
+- **Query** `jobId`?: string
+- **Query** `recruiterId`?: string
+- **Query** `source`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /jobs/export`
+
+CSV of jobs matching the same filters as `GET /jobs`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `status`?: string
+- **Query** `clientId`?: string
+- **Query** `departmentId`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /tickets/export`
+
+CSV of tickets matching the same filters as `GET /tickets`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `status`?: string
+- **Query** `priority`?: string
+- **Query** `type`?: string
+- **Query** `slaStatus`?: string
+- **Query** `assigneeId`?: string
+- **Query** `employeeId`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /skills/export`
+
+CSV of skills matching the same filters as `GET /skills`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `status`?: string
+- **Query** `category`?: string
+- **Response**: `200` file download (binary)
+
+#### `GET /clients/export`
+
+CSV of clients matching the same filters as `GET /clients`.
+
+- **Query** `sort`?: string (default "-createdAt")
+- **Query** `search`?: string
+- **Query** `status`?: string
+- **Response**: `200` file download (binary)
+
+#### `POST /employees/import`
+
+Bulk-create employees. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Employee Code, First Name, Last Name, Email, Title, Role, Department, Team, Join Date. Department, Team (within that department), Manager (employee code, email or full name; may be another row of the same file) and Skills are given by name. Unknown names are reported, never auto-created.
+
+- **Query** `dryRun`?: boolean (default false)
+- **Body** (multipart/form-data): `file`: File
+- **Response**: `200` `ImportReport`
+
+#### `POST /assets/import`
+
+Bulk-create assets. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Name, Serial Number, Category, Purchase Date, Warranty Expiry. `Assigned To` (employee code, email or full name) assigns the asset and sets its status to Assigned.
+
+- **Query** `dryRun`?: boolean (default false)
+- **Body** (multipart/form-data): `file`: File
+- **Response**: `200` `ImportReport`
+
+#### `POST /skills/import`
+
+Bulk-create skills. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.
+
+- **Query** `dryRun`?: boolean (default false)
+- **Body** (multipart/form-data): `file`: File
+- **Response**: `200` `ImportReport`
+
+#### `POST /clients/import`
+
+Bulk-create clients. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.
+
+- **Query** `dryRun`?: boolean (default false)
+- **Body** (multipart/form-data): `file`: File
+- **Response**: `200` `ImportReport`
 
 ### Files
 
@@ -1105,6 +1232,14 @@ interface EmploymentHistoryPatch {
   type?: string | null;
 }
 
+interface ImportReport {
+  dryRun: boolean;
+  total: number;
+  valid: number;
+  created: number;
+  errors: RowError[];
+}
+
 interface Interview {
   id: string;
   createdAt: string /* ISO 8601 UTC */;
@@ -1246,7 +1381,10 @@ interface OffboardingStepInput {
 }
 
 interface OffboardingStepPatch {
-  status: "pending" | "in-progress" | "completed";
+  title?: string | null;
+  description?: string | null;
+  status?: "pending" | "in-progress" | "completed" | null;
+  ownerId?: string | null;
 }
 
 interface Offer {
@@ -1317,7 +1455,11 @@ interface OnboardingTaskInput {
 }
 
 interface OnboardingTaskPatch {
-  completed: boolean;
+  title?: string | null;
+  category?: string | null;
+  completed?: boolean | null;
+  dueDate?: string /* YYYY-MM-DD */ | null;
+  assigneeId?: string | null;
 }
 
 interface PageMeta {
@@ -1383,6 +1525,12 @@ interface RecruitmentStats {
 interface Ref {
   id: string;
   name: string;
+}
+
+interface RowError {
+  row: number;
+  field?: string | null;
+  message: string;
 }
 
 interface Skill {

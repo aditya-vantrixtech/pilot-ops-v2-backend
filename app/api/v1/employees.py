@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import joinedload
 
-from app.api.deps import DB, CurrentUserDep, ListQuery, paginate
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
 from app.api.helpers import apply_patch, get_or_404, validate_refs
 from app.core.errors import AppError, not_found
 from app.models.employee import (
@@ -64,16 +64,14 @@ async def _skills(db, ids: list[str]) -> list[Skill]:
 
 
 # ---- employees ------------------------------------------------------------
-@router.get("/employees", response_model=Page[EmployeeOut])
-async def list_employees(
-    db: DB,
-    params: ListQuery,
-    _u: CurrentUserDep,
-    department_id: str | None = Query(None, alias="departmentId"),
-    team_id: str | None = Query(None, alias="teamId"),
-    manager_id: str | None = Query(None, alias="managerId"),
-    status: str | None = Query(None),
-):
+async def list_employees_core(
+    db,
+    params: ListParams,
+    department_id: str | None = None,
+    team_id: str | None = None,
+    manager_id: str | None = None,
+    status: str | None = None,
+) -> Page[EmployeeOut]:
     stmt = select(Employee).options(*employee_load_options())
     if department_id:
         stmt = stmt.where(Employee.department_id == department_id)
@@ -92,6 +90,19 @@ async def list_employees(
     ]
     rows, meta = await paginate(db, stmt, Employee, params, search_cols)
     return Page(data=[EmployeeOut.model_validate(r) for r in rows], meta=meta)
+
+
+@router.get("/employees", response_model=Page[EmployeeOut])
+async def list_employees(
+    db: DB,
+    params: ListQuery,
+    _u: CurrentUserDep,
+    department_id: str | None = Query(None, alias="departmentId"),
+    team_id: str | None = Query(None, alias="teamId"),
+    manager_id: str | None = Query(None, alias="managerId"),
+    status: str | None = Query(None),
+):
+    return await list_employees_core(db, params, department_id=department_id, team_id=team_id, manager_id=manager_id, status=status)
 
 
 # Declared before /employees/{employeeId} so "birthdays" is not read as an id.
@@ -335,9 +346,18 @@ async def update_task(
     employeeId: str, taskId: str, body: OnboardingTaskPatch, db: DB, _u: CurrentUserDep
 ):
     t = await _task(db, employeeId, taskId)
-    t.completed = body.completed
+    patch = body.model_dump(exclude_unset=True)
+    await validate_refs(db, [("assigneeId", Employee, patch.get("assignee_id"))])
+    apply_patch(t, patch)
     await db.commit()
     return await _task(db, employeeId, taskId, populate=True)
+
+
+@router.delete("/employees/{employeeId}/onboarding-tasks/{taskId}", status_code=204)
+async def delete_task(employeeId: str, taskId: str, db: DB, _u: CurrentUserDep):
+    await db.delete(await _task(db, employeeId, taskId))
+    await db.commit()
+    return Response(status_code=204)
 
 
 # ---- offboarding steps ----------------------------------------------------
@@ -375,9 +395,18 @@ async def update_step(
     employeeId: str, stepId: str, body: OffboardingStepPatch, db: DB, _u: CurrentUserDep
 ):
     s = await _step(db, employeeId, stepId)
-    s.status = body.status
+    patch = body.model_dump(exclude_unset=True)
+    await validate_refs(db, [("ownerId", Employee, patch.get("owner_id"))])
+    apply_patch(s, patch)
     await db.commit()
     return await _step(db, employeeId, stepId, populate=True)
+
+
+@router.delete("/employees/{employeeId}/offboarding-steps/{stepId}", status_code=204)
+async def delete_step(employeeId: str, stepId: str, db: DB, _u: CurrentUserDep):
+    await db.delete(await _step(db, employeeId, stepId))
+    await db.commit()
+    return Response(status_code=204)
 
 
 # ---- permissions ----------------------------------------------------------

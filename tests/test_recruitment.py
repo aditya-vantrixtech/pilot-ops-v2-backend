@@ -387,3 +387,28 @@ async def test_datetimes_are_utc_iso(client, world):
     soon = (datetime.now(UTC) + timedelta(days=1)).isoformat()
     iv = (await client.post("/interviews", json=_iv(world, cand, scheduledAt=soon))).json()
     assert iv["scheduledAt"].endswith(("Z", "+00:00"))
+
+
+# ---- publish job ----------------------------------------------------------------
+async def test_publish_job(client, world):
+    from datetime import date, timedelta
+
+    job_id = world["job"]["id"]
+    assert (await client.post(f"/jobs/{job_id}/publish")).status_code == 409  # already Open
+
+    await client.patch(f"/jobs/{job_id}", json={"status": "On Hold"})
+    r = await client.post(f"/jobs/{job_id}/publish")
+    assert r.status_code == 200 and r.json()["status"] == "Open"
+    assert r.json()["client"]["id"] == world["client"]["id"]
+
+    # a Closed job whose closing date has passed must be updated first
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    await client.patch(f"/jobs/{job_id}", json={"status": "Closed", "closingDate": yesterday})
+    r = await client.post(f"/jobs/{job_id}/publish")
+    assert r.status_code == 422 and "closingDate" in r.json()["error"]["fields"]
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    await client.patch(f"/jobs/{job_id}", json={"closingDate": tomorrow, "postedDate": (date.today() + timedelta(days=10)).isoformat()})
+    r = await client.post(f"/jobs/{job_id}/publish")
+    assert r.status_code == 200 and r.json()["postedDate"] == date.today().isoformat()  # future postedDate pulled to today
+
+    assert (await client.post("/jobs/job_x/publish")).status_code == 404

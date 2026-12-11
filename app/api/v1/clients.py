@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Query, Response
 from sqlalchemy import func, select
 
-from app.api.deps import DB, CurrentUserDep, ListQuery, paginate
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
 from app.api.helpers import apply_patch, get_or_404
 from app.api.v1.candidates import list_candidates_core
 from app.api.v1.jobs import list_jobs_core
@@ -63,10 +63,9 @@ async def _one(db, client_id: str, populate: bool = False) -> ClientOut:
     return (await client_outs(db, [c]))[0]
 
 
-@router.get("/clients", response_model=Page[ClientOut])
-async def list_clients(
-    db: DB, params: ListQuery, _u: CurrentUserDep, status: str | None = Query(None)
-):
+async def list_clients_core(
+    db, params: ListParams, status: str | None = None
+) -> Page[ClientOut]:
     stmt = select(Client)
     if status:
         stmt = stmt.where(Client.status == status)
@@ -74,6 +73,13 @@ async def list_clients(
         db, stmt, Client, params, [Client.name, Client.industry, Client.contact_person]
     )
     return Page(data=await client_outs(db, rows), meta=meta)
+
+
+@router.get("/clients", response_model=Page[ClientOut])
+async def list_clients(
+    db: DB, params: ListQuery, _u: CurrentUserDep, status: str | None = Query(None)
+):
+    return await list_clients_core(db, params, status=status)
 
 
 @router.post("/clients", response_model=ClientOut, status_code=201)

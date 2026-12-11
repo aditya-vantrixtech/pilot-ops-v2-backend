@@ -128,6 +128,26 @@ async def update_job(jobId: str, body: JobPatch, db: DB, _u: CurrentUserDep):  #
     return await _out(db, jobId)
 
 
+@router.post("/jobs/{jobId}/publish", response_model=JobOut)
+async def publish_job(jobId: str, db: DB, _u: CurrentUserDep):
+    """Opens a Closed or On Hold job for applications (jobs have no separate draft status).
+
+    409 if it is already Open; 422 if `closingDate` is in the past (update it first). A `postedDate`
+    in the future is moved to today.
+    """
+    job = await _load(db, jobId)
+    if job.status == "Open":
+        raise AppError(409, "Job is already open")
+    today = date.today()
+    if job.closing_date is not None and job.closing_date < today:
+        raise AppError(422, "Validation failed", fields={"closingDate": "is in the past; update it before publishing"})
+    job.status = "Open"
+    if job.posted_date > today:
+        job.posted_date = today
+    await db.commit()
+    return await _out(db, jobId)
+
+
 @router.delete("/jobs/{jobId}", status_code=204)
 async def delete_job(jobId: str, db: DB, _u: CurrentUserDep):
     job = await get_or_404(db, Job, jobId, label="Job")

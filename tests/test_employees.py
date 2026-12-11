@@ -270,3 +270,55 @@ async def test_documents_grouped_filters_and_meta(client, make):
 
     types = (await client.get("/documents/types")).json()
     assert "ID Proof" in types and types == sorted(types)
+
+
+# ---- onboarding / offboarding: full edit + delete ------------------------------
+async def test_onboarding_task_full_edit_and_delete(client, make):
+    emp, boss = await make.employee(), await make.employee()
+    base = f"/employees/{emp['id']}/onboarding-tasks"
+    t = (await client.post(base, json={"title": "Laptop", "category": "IT"})).json()
+
+    # the old {completed} body still works
+    assert (await client.patch(f"{base}/{t['id']}", json={"completed": True})).json()["completed"] is True
+
+    r = await client.patch(
+        f"{base}/{t['id']}",
+        json={"title": "Laptop + dock", "category": "Hardware", "dueDate": "2030-01-05", "assigneeId": boss["id"]},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["title"] == "Laptop + dock" and body["category"] == "Hardware"
+    assert body["dueDate"] == "2030-01-05" and body["assignee"]["id"] == boss["id"]
+    assert body["completed"] is True  # untouched fields stay
+
+    r = await client.patch(f"{base}/{t['id']}", json={"assigneeId": None, "dueDate": None})
+    assert r.json()["assignee"] is None and r.json()["dueDate"] is None
+    assert (await client.patch(f"{base}/{t['id']}", json={"title": None})).status_code == 422
+    assert (await client.patch(f"{base}/{t['id']}", json={"assigneeId": "emp_x"})).status_code == 422
+
+    other = await make.employee()
+    assert (await client.delete(f"/employees/{other['id']}/onboarding-tasks/{t['id']}")).status_code == 404
+    assert (await client.delete(f"{base}/{t['id']}")).status_code == 204
+    assert (await client.get(f"/employees/{emp['id']}")).json()["onboardingTasks"] == []
+    assert (await client.delete(f"{base}/{t['id']}")).status_code == 404
+
+
+async def test_offboarding_step_full_edit_and_delete(client, make):
+    emp, boss, other = await make.employee(), await make.employee(), await make.employee()
+    base = f"/employees/{emp['id']}/offboarding-steps"
+    s = (await client.post(base, json={"title": "Exit interview", "ownerId": boss["id"]})).json()
+
+    r = await client.patch(
+        f"{base}/{s['id']}",
+        json={"title": "Exit interview (HR)", "description": "30 min", "ownerId": other["id"], "status": "in-progress"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["owner"]["id"] == other["id"] and r.json()["status"] == "in-progress"
+    assert r.json()["description"] == "30 min"
+    assert (await client.patch(f"{base}/{s['id']}", json={"status": "completed"})).json()["status"] == "completed"
+    assert (await client.patch(f"{base}/{s['id']}", json={"ownerId": None})).status_code == 422
+    assert (await client.patch(f"{base}/{s['id']}", json={"ownerId": "emp_x"})).status_code == 422
+
+    assert (await client.delete(f"{base}/{s['id']}")).status_code == 204
+    assert (await client.get(f"/employees/{emp['id']}")).json()["offboardingSteps"] == []
+    assert (await client.delete(f"{base}/{s['id']}")).status_code == 404

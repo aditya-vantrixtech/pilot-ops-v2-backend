@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import joinedload
 
-from app.api.deps import DB, CurrentUserDep, ListQuery, paginate
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
 from app.api.helpers import actor_refs, apply_patch, get_or_404, validate_refs
 from app.core.errors import AppError
 from app.models.asset import Asset, AssetAssignment, asset_load_options
@@ -83,15 +83,13 @@ async def _unassign(db, asset: Asset, new_status: str = "Available") -> None:
 
 
 # ---- collection -------------------------------------------------------------
-@router.get("/assets", response_model=Page[AssetOut])
-async def list_assets(
-    db: DB,
-    params: ListQuery,
-    _u: CurrentUserDep,
-    category: str | None = Query(None),
-    status: str | None = Query(None),
-    assigned_to_id: str | None = Query(None, alias="assignedToId"),
-):
+async def list_assets_core(
+    db,
+    params: ListParams,
+    category: str | None = None,
+    status: str | None = None,
+    assigned_to_id: str | None = None,
+) -> Page[AssetOut]:
     stmt = select(Asset).options(*asset_load_options())
     if category:
         stmt = stmt.where(Asset.category == category)
@@ -103,6 +101,18 @@ async def list_assets(
         db, stmt, Asset, params, [Asset.name, Asset.serial_number, Asset.brand, Asset.model]
     )
     return Page(data=[AssetOut.model_validate(r) for r in rows], meta=meta)
+
+
+@router.get("/assets", response_model=Page[AssetOut])
+async def list_assets(
+    db: DB,
+    params: ListQuery,
+    _u: CurrentUserDep,
+    category: str | None = Query(None),
+    status: str | None = Query(None),
+    assigned_to_id: str | None = Query(None, alias="assignedToId"),
+):
+    return await list_assets_core(db, params, category=category, status=status, assigned_to_id=assigned_to_id)
 
 
 # Declared before /assets/{assetId} so "expiring" is not read as an id.
