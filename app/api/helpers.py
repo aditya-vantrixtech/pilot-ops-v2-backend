@@ -1,0 +1,71 @@
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.models.employee import Employee
+from app.schemas.common import Ref
+
+
+async def validate_refs(db: AsyncSession, checks: list[tuple[str, Any, Any]]) -> None:
+    """checks = [(requestField, Model, id_or_ids)]. Raises one 422 listing every bad reference."""
+    bad: dict[str, str] = {}
+    for field, model, value in checks:
+        if value is None:
+            continue
+        ids = set(value) if isinstance(value, (list, set, tuple)) else {value}
+        if not ids:
+            continue
+        found = set((await db.execute(select(model.id).where(model.id.in_(ids)))).scalars())
+        missing = sorted(ids - found)
+        if missing:
+            bad[field] = f"{model.__name__} not found: {', '.join(missing)}"
+    if bad:
+        raise AppError(422, "Validation failed", code="validation_error", fields=bad)
+
+
+async def actor_refs(db: AsyncSession, ids: set[str]) -> dict[str, Ref]:
+    """Resolve ids of acting users (uploaders, comment authors...) to Refs.
+
+    They may be employees or the stub user (no employee row), hence no hard FK.
+    """
+    refs: dict[str, Ref] = {}
+    ids = {i for i in ids if i}
+    if ids:
+        rows = (await db.execute(select(Employee).where(Employee.id.in_(ids)))).scalars()
+        refs = {e.id: Ref(id=e.id, name=e.name) for e in rows}
+    s = get_settings()
+    for i in ids - refs.keys():
+        refs[i] = Ref(id=i, name=s.stub_user_name if i == s.stub_user_id else i)
+    return refs
+
+
+async def get_or_404(db: AsyncSession, model: Any, id_: str, options: list | None = None,
+                     label: str | None = None, populate: bool = False) -> Any:
+    stmt = select(model).where(model.id == id_).options(*(options or []))
+    if populate:
+        stmt = stmt.execution_options(populate_existing=True)
+    obj = (await db.execute(stmt)).unique().scalar_one_or_none()
+    if obj is None:
+        from app.core.errors import not_found
+
+        raise not_found(label or model.__name__)
+    return obj
+
+
+def apply_patch(obj: Any, patch: dict[str, Any]) -> None:
+    """Set attributes from a PATCH dict; reject nulls on NOT NULL columns with a 422."""
+    from pydantic.alias_generators import to_camel
+
+    cols = obj.__table__.c
+    bad = {
+        to_camel(k): "cannot be null"
+        for k, v in patch.items()
+        if v is None and k in cols and not cols[k].nullable
+    }
+    if bad:
+        raise AppError(422, "Validation failed", code="validation_error", fields=bad)
+    for k, v in patch.items():
+        setattr(obj, k, v)

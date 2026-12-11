@@ -1,0 +1,239 @@
+from datetime import date
+
+from fastapi import APIRouter, Query, Response
+from sqlalchemy import func, select
+
+from app.api.deps import DB, CurrentUserDep, ListParams, ListQuery, paginate
+from app.api.helpers import apply_patch, get_or_404, validate_refs
+from app.api.v1.candidates import list_candidates_core
+from app.core.config import get_settings
+from app.core.errors import AppError
+from app.models.employee import Employee
+from app.models.org import Department
+from app.models.recruitment import Candidate, Client, Job, job_load_options
+from app.models.skill import Skill
+from app.schemas.common import Page, PageMeta, Ref
+from app.schemas.recruitment import (
+    CANDIDATE_STATUSES,
+    CandidateOut,
+    JobIn,
+    JobOut,
+    JobPatch,
+    StatusCount,
+    TalentMatch,
+)
+from app.services.matching import match
+
+router = APIRouter(tags=["jobs"])
+
+
+async def job_outs(db, jobs: list[Job]) -> list[JobOut]:
+    ids = [j.id for j in jobs]
+    counts: dict[str, int] = {}
+    if ids:
+        rows = await db.execute(
+            select(Candidate.job_id, func.count()).where(Candidate.job_id.in_(ids)).group_by(Candidate.job_id)
+        )
+        counts = dict(rows.all())
+    for j in jobs:  # transient attribute read by JobOut (from_attributes)
+        j.applicant_count = counts.get(j.id, 0)
+    return [JobOut.model_validate(j) for j in jobs]
+
+
+async def list_jobs_core(
+    db,
+    params: ListParams,
+    status: str | None = None,
+    client_id: str | None = None,
+    department_id: str | None = None,
+) -> Page[JobOut]:
+    stmt = select(Job).options(*job_load_options())
+    if status:
+        stmt = stmt.where(Job.status == status)
+    if client_id:
+        stmt = stmt.where(Job.client_id == client_id)
+    if department_id:
+        stmt = stmt.where(Job.department_id == department_id)
+    rows, meta = await paginate(db, stmt, Job, params, [Job.title, Job.description, Job.location])
+    return Page(data=await job_outs(db, rows), meta=meta)
+
+
+async def _load(db, job_id: str, populate: bool = False) -> Job:
+    return await get_or_404(db, Job, job_id, job_load_options(), "Job", populate=populate)
+
+
+async def _out(db, job_id: str) -> JobOut:
+    return (await job_outs(db, [await _load(db, job_id, populate=True)]))[0]
+
+
+async def _skills(db, ids: list[str]) -> list[Skill]:
+    if not ids:
+        return []
+    return list((await db.execute(select(Skill).where(Skill.id.in_(ids)))).scalars())
+
+
+@router.get("/jobs", response_model=Page[JobOut])
+async def list_jobs(
+    db: DB,
+    params: ListQuery,
+    _u: CurrentUserDep,
+    status: str | None = Query(None),
+    client_id: str | None = Query(None, alias="clientId"),
+    department_id: str | None = Query(None, alias="departmentId"),
+):
+    return await list_jobs_core(db, params, status, client_id, department_id)
+
+
+@router.post("/jobs", response_model=JobOut, status_code=201)
+async def create_job(body: JobIn, db: DB, _u: CurrentUserDep):
+    await validate_refs(
+        db,
+        [
+            ("clientId", Client, body.client_id),
+            ("departmentId", Department, body.department_id),
+            ("skillIds", Skill, body.skill_ids),
+        ],
+    )
+    data = body.model_dump(exclude={"skill_ids", "posted_date"})
+    job = Job(**data, posted_date=body.posted_date or date.today())
+    job.skills = await _skills(db, body.skill_ids)
+    db.add(job)
+    await db.flush()
+    await db.commit()
+    return await _out(db, job.id)
+
+
+@router.get("/jobs/{jobId}", response_model=JobOut)
+async def get_job(jobId: str, db: DB, _u: CurrentUserDep):
+    return (await job_outs(db, [await _load(db, jobId)]))[0]
+
+
+@router.patch("/jobs/{jobId}", response_model=JobOut)
+async def update_job(jobId: str, body: JobPatch, db: DB, _u: CurrentUserDep):  # type: ignore[valid-type]
+    job = await _load(db, jobId)
+    patch = body.model_dump(exclude_unset=True)
+    skill_ids = patch.pop("skill_ids", None)
+    await validate_refs(
+        db,
+        [
+            ("clientId", Client, patch.get("client_id")),
+            ("departmentId", Department, patch.get("department_id")),
+            ("skillIds", Skill, skill_ids),
+        ],
+    )
+    apply_patch(job, patch)
+    if skill_ids is not None:
+        job.skills = await _skills(db, skill_ids)
+    await db.commit()
+    return await _out(db, jobId)
+
+
+@router.delete("/jobs/{jobId}", status_code=204)
+async def delete_job(jobId: str, db: DB, _u: CurrentUserDep):
+    job = await get_or_404(db, Job, jobId, label="Job")
+    n = await db.scalar(select(func.count()).select_from(Candidate).where(Candidate.job_id == jobId))
+    if n:
+        raise AppError(409, "Job has candidates; close it instead of deleting")
+    await db.delete(job)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/jobs/{jobId}/applicants", response_model=Page[CandidateOut])
+async def job_applicants(jobId: str, db: DB, params: ListQuery, _u: CurrentUserDep):
+    await get_or_404(db, Job, jobId, label="Job")
+    return await list_candidates_core(db, params, job_id=jobId)
+
+
+@router.get("/jobs/{jobId}/pipeline", response_model=list[StatusCount])
+async def job_pipeline(jobId: str, db: DB, _u: CurrentUserDep):
+    await get_or_404(db, Job, jobId, label="Job")
+    rows = await db.execute(
+        select(Candidate.status, func.count()).where(Candidate.job_id == jobId).group_by(Candidate.status)
+    )
+    counts = dict(rows.all())
+    return [StatusCount(status=s, count=counts.get(s, 0)) for s in CANDIDATE_STATUSES]
+
+
+def _notice_days(text: str | None) -> int:
+    digits = "".join(ch for ch in (text or "") if ch.isdigit())
+    return int(digits) if digits else 0
+
+
+@router.get("/jobs/{jobId}/matches", response_model=Page[TalentMatch])
+async def job_matches(jobId: str, db: DB, params: ListQuery, _u: CurrentUserDep):
+    """Employees and external candidates ranked by how many of the job's required skills they have.
+
+    Aliases count (a "JS" skill matches someone holding "JavaScript"). Only people matching at
+    least one required skill are returned; a job with no required skills has no matches (0%).
+    Candidates who are Rejected or already Joined are excluded.
+    """
+    from sqlalchemy.orm import selectinload
+
+    job = await _load(db, jobId)
+    required = list(job.skills)
+    company = get_settings().company_name
+    results: list[TalentMatch] = []
+
+    employees = (
+        await db.execute(
+            select(Employee).options(selectinload(Employee.skills)).where(Employee.status != "inactive")
+        )
+    ).scalars()
+    for e in employees:
+        matched, pct = match(required, e.skills)
+        if pct:
+            results.append(
+                TalentMatch(
+                    id=f"{jobId}:{e.id}",
+                    job_id=jobId,
+                    subject_id=e.id,
+                    type="Employee",
+                    name=e.name,
+                    current_company=company,
+                    notice_period=_notice_days(e.notice_period),
+                    current_salary=e.current_salary or 0,
+                    expected_salary=e.current_salary or 0,
+                    experience=e.experience or 0,
+                    matched_skill_ids=[s.id for s in matched],
+                    matched_skills=[Ref(id=s.id, name=s.name) for s in matched],
+                    match_percentage=pct,
+                    profile_url=f"/employees/{e.id}",
+                )
+            )
+
+    candidates = (
+        await db.execute(
+            select(Candidate)
+            .options(selectinload(Candidate.skills))
+            .where(Candidate.status.notin_(["Rejected", "Joined"]))
+        )
+    ).scalars()
+    for c in candidates:
+        matched, pct = match(required, c.skills)
+        if pct:
+            results.append(
+                TalentMatch(
+                    id=f"{jobId}:{c.id}",
+                    job_id=jobId,
+                    subject_id=c.id,
+                    type="External Candidate",
+                    name=c.name,
+                    current_company=c.current_company,
+                    notice_period=c.notice_period,
+                    current_salary=c.current_ctc,
+                    expected_salary=c.expected_ctc,
+                    experience=c.experience,
+                    matched_skill_ids=[s.id for s in matched],
+                    matched_skills=[Ref(id=s.id, name=s.name) for s in matched],
+                    match_percentage=pct,
+                    profile_url=f"/recruitment/candidates/{c.id}",
+                )
+            )
+
+    results.sort(key=lambda m: (-m.match_percentage, m.name.lower(), m.subject_id))
+    start = (params.page - 1) * params.page_size
+    return Page(
+        data=results[start : start + params.page_size],
+        meta=PageMeta(page=params.page, page_size=params.page_size, total=len(results)),
+    )
