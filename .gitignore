@@ -7,5 +7,7 @@ venv/
 .ruff_cache/
 *.egg-info/
 uploads/
+uploads_test/
 .idea/
 .vscode/
+docs/

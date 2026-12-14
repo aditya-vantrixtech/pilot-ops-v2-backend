@@ -138,6 +138,7 @@ class EmployeeIn(CamelModel):
     employment_type: EmploymentType = "full-time"
     work_mode: WorkMode | None = None
     join_date: date
+    exit_date: date | None = None
     work_anniversary: date | None = None
     location: str = ""
     current_project: str | None = None
@@ -181,6 +182,7 @@ class EmployeeOut(BaseOut):
     employment_type: EmploymentType
     work_mode: WorkMode | None
     join_date: date
+    exit_date: date | None
     work_anniversary: date | None
     location: str
     current_project: str | None

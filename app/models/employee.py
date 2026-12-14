@@ -57,6 +57,7 @@ class Employee(TimestampMixin, Base):
     employment_type: Mapped[str] = mapped_column(String(20), default="full-time")
     work_mode: Mapped[str | None] = mapped_column(String(20))
     join_date: Mapped[date] = mapped_column(Date)
+    exit_date: Mapped[date | None] = mapped_column(Date)
     work_anniversary: Mapped[date | None] = mapped_column(Date)
     location: Mapped[str] = mapped_column(String(150), default="")
     current_project: Mapped[str | None] = mapped_column(String(200))

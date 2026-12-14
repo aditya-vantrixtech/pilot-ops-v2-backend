@@ -63,6 +63,11 @@ async def _skills(db, ids: list[str]) -> list[Skill]:
     return list((await db.execute(select(Skill).where(Skill.id.in_(ids)))).scalars())
 
 
+def _check_exit(join_date: date, exit_date: date | None) -> None:
+    if exit_date and exit_date < join_date:
+        raise AppError(422, "Validation failed", fields={"exitDate": "Exit date cannot be before the join date"})
+
+
 # ---- employees ------------------------------------------------------------
 async def list_employees_core(
     db,
@@ -149,6 +154,7 @@ async def create_employee(body: EmployeeIn, db: DB, _u: CurrentUserDep):
             ("skillIds", Skill, body.skill_ids),
         ],
     )
+    _check_exit(body.join_date, body.exit_date)
     emp = Employee(**body.model_dump(exclude={"skill_ids"}))
     emp.skills = await _skills(db, body.skill_ids)
     db.add(emp)
@@ -179,7 +185,15 @@ async def update_employee(employeeId: str, body: EmployeePatch, db: DB, _u: Curr
             ("skillIds", Skill, skill_ids),
         ],
     )
+    was_inactive = emp.status == "inactive"
     apply_patch(emp, patch)
+    new_status = patch.get("status")
+    if "exit_date" not in patch and new_status is not None:
+        if new_status == "inactive" and not was_inactive:
+            emp.exit_date = date.today()
+        elif new_status != "inactive" and was_inactive:
+            emp.exit_date = None  # reactivated
+    _check_exit(emp.join_date, emp.exit_date)
     if skill_ids is not None:
         emp.skills = await _skills(db, skill_ids)
     await db.commit()
@@ -190,6 +204,8 @@ async def update_employee(employeeId: str, body: EmployeePatch, db: DB, _u: Curr
 async def delete_employee(employeeId: str, db: DB, _u: CurrentUserDep):
     """Soft delete: the employee is kept (documents, history, references) and set inactive."""
     emp = await get_or_404(db, Employee, employeeId, label="Employee")
+    if emp.status != "inactive":
+        emp.exit_date = date.today()
     emp.status = "inactive"
     await db.commit()
     return Response(status_code=204)
