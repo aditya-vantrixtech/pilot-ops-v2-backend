@@ -9,13 +9,16 @@ import shutil  # noqa: E402
 import httpx  # noqa: E402
 import pytest  # noqa: E402
 import pytest_asyncio  # noqa: E402
-from sqlalchemy import text  # noqa: E402
+from sqlalchemy import select, text  # noqa: E402
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine  # noqa: E402
 from sqlalchemy.pool import NullPool  # noqa: E402
 
 from app.core.db import get_db  # noqa: E402
+from app.core.security import create_access_token  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Base  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.services.seed import seed_auth  # noqa: E402
 
 TEST_URL = os.environ["DATABASE_URL"]
 
@@ -41,8 +44,18 @@ async def clean_db(engine):
         await conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
 
 
-@pytest_asyncio.fixture
-async def client(engine):
+@pytest_asyncio.fixture(autouse=True)
+async def seeded(engine, clean_db):
+    """Seed Super Admin role + superadmin user for every test (what startup/migration does)."""
+    from app.core.security import login_throttle
+
+    login_throttle.reset()
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    async with maker() as db:
+        await seed_auth(db)
+
+
+def _http(engine, headers=None):
     maker = async_sessionmaker(engine, expire_on_commit=False)
 
     async def override():
@@ -51,9 +64,41 @@ async def client(engine):
 
     app.dependency_overrides[get_db] = override
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test/api/v1") as c:
+    return httpx.AsyncClient(transport=transport, base_url="http://test/api/v1", headers=headers)
+
+
+@pytest_asyncio.fixture
+async def anon(engine, seeded):
+    """Unauthenticated client."""
+    async with _http(engine) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest_asyncio.fixture
+async def client(engine, seeded):
+    """Client authenticated as the seeded Super Admin (password change already done)."""
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    async with maker() as db:
+        user = (await db.execute(select(User).where(User.username == "superadmin"))).unique().scalar_one()
+        user.must_change_password = False
+        await db.commit()
+        token, _ = create_access_token(user.id)
+    async with _http(engine, {"Authorization": f"Bearer {token}"}) as c:
+        yield c
+    app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def login(anon):
+    """login(username, password) -> Authorization headers (asserts success)."""
+
+    async def _login(username, password):
+        r = await anon.post("/auth/login", json={"username": username, "password": password})
+        assert r.status_code == 200, r.text
+        return {"Authorization": f"Bearer {r.json()['accessToken']}"}
+
+    return _login
 
 
 # ---- factories --------------------------------------------------------------

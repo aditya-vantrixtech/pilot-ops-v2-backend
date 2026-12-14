@@ -166,7 +166,7 @@ async def test_candidate_documents_resume_and_notes(client, world):
     r = await client.post(f"{base}/documents", data={"type": "Resume"}, files={"file": ("cv.pdf", b"%PDF cv", "application/pdf")})
     assert r.status_code == 201, r.text
     doc = r.json()
-    assert doc["type"] == "Resume" and doc["sizeBytes"] == 7 and doc["uploadedBy"] == {"id": "usr_admin", "name": "Admin"}
+    assert doc["type"] == "Resume" and doc["sizeBytes"] == 7 and doc["uploadedBy"] == {"id": "usr_superadmin", "name": "Super Admin"}
     assert (await client.get(doc["url"].split("/api/v1", 1)[1])).content == b"%PDF cv"
 
     got = (await client.get(base)).json()
@@ -182,7 +182,7 @@ async def test_candidate_documents_resume_and_notes(client, world):
     assert (await client.delete(f"{base}/documents/{doc['id']}")).status_code == 404
 
     r = await client.post(f"{base}/notes", json={"message": "Strong communicator"})
-    assert r.status_code == 201 and r.json()["author"]["name"] == "Admin"
+    assert r.status_code == 201 and r.json()["author"]["name"] == "Super Admin"
     await client.post(f"{base}/notes", json={"message": "Second"})
     notes = (await client.get(f"{base}/notes")).json()
     assert [n["message"] for n in notes] == ["Second", "Strong communicator"]

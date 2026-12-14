@@ -18,7 +18,8 @@ Everything in Docker: `docker compose up --build` (runs migrations, then the API
 Postgres is published on **5433**, not 5432, so it does not collide with a locally installed
 Postgres. Connect with `postgresql://postgres:postgres@localhost:5433/pilot_ops`.
 
-Copy `.env.example` to `.env` to override settings (DB URL, CORS origins, upload dir, ...).
+Copy `.env.example` to `.env` to override settings (DB URL, CORS origins, JWT secret, upload dir, ...).
+Local login: `superadmin` / `admin123` (you must change it on first login).
 
 ## Tests
 
@@ -30,12 +31,24 @@ pytest
 
 Tests run against a real Postgres database (`pilot_ops_test`); the schema is created from the models.
 
+## Demo data
+
+```bash
+alembic upgrade head
+python scripts/seed_demo.py     # development only; safe to re-run (does nothing if already loaded)
+```
+
+Loads 3 departments, 4 teams, 8 employees, 10 skills, 4 roles with 5 users, 8 assets, 6 tickets,
+2 clients, 4 jobs, 5 candidates, 4 interviews and 1 offer. Demo logins (password `Demo@1234`):
+`hr.manager`, `recruiter`, `it.support`, `engineer`, `viewer` (the last two are read-only).
+The script refuses to run unless `ENV=development` and never deletes data.
+
 ## Layout
 
 ```
 app/main.py            app factory, CORS, error handlers
 app/core/              settings, DB session, ids, error type
-app/api/deps.py        current user (auth seam), list params, pagination helper
+app/api/deps.py        auth + permission dependencies, list params, pagination helper
 app/api/v1/            one router per resource
 app/models/            SQLAlchemy models        app/schemas/   Pydantic (camelCase on the wire)
 app/services/          SLA rules, skill matching
@@ -50,10 +63,29 @@ alembic/versions/      migrations (one per phase)
 - Errors are `{error: {code, message, fields?}}`; unknown references on create/update are 422 with the
   offending request field, deleting something still referenced is 409.
 - Ids are server generated and globally unique (`emp_…`, `ast_…`, `TKT-1001`, ...).
-- **Auth is stubbed.** `get_current_user` in `app/api/deps.py` returns a fixed user (`STUB_USER_*`).
-  Every router depends on it, so JWT later means changing that one function. Columns that record
-  "who did it" (document uploader, comment author, assignment `assignedBy`) store the user id without a
-  foreign key to employees, because the stub user has no employee row.
+- **Auth is JWT, delivered as cookies (or bearer).** `POST /auth/login` sets an HttpOnly access
+  cookie (15 min, `JWT_EXPIRE_MINUTES`), an HttpOnly rotating refresh cookie (path `/api/v1/auth`,
+  `REFRESH_TOKEN_DAYS`, stored hashed in `refresh_tokens`) and a `csrf_token` cookie; the body still
+  returns `accessToken` + `csrfToken`. Cookie-authenticated POST/PUT/PATCH/DELETE (and `/auth/refresh`)
+  must send `X-CSRF-Token`; `Authorization: Bearer` requests skip CSRF. `POST /auth/refresh` rotates the
+  session (call it on 401 / page load); reusing a rotated refresh token revokes its whole family.
+  Logout, password change/reset and disabling a user revoke refresh tokens. Browser frontend must use
+  `credentials: "include"`; set `COOKIE_DOMAIN` if it needs to read cookies across subdomains.
+  Every router depends on `get_current_user` (401 without a valid token; 403 `password_change_required`
+  while `mustChangePassword` is set, except `/me`, `/auth/change-password`, `/auth/logout`).
+  Permissions are `<module>:<action>` (catalog in `app/core/permissions.py`, `GET /permissions`).
+  Resource routers are guarded in `app/api/v1/__init__.py` by `require_module(...)` (HTTP method ->
+  action: GET view, POST create, PUT/PATCH edit, DELETE delete); exports/imports and the Users & Access
+  routes declare their own `require_permission(...)`. Columns that record "who did it" store the user id
+  (`usr_...`) without a foreign key, so history survives user deletion.
+- **Seed.** Migration `a3c9d1e57b20` and app startup both idempotently create the system role
+  "Super Admin" (always the full catalog) and user `superadmin` (password `SUPERADMIN_INITIAL_PASSWORD`,
+  default `admin123` for local dev only, `mustChangePassword=true`). An existing user is never modified.
+  With `ENV` other than `development`: startup refuses the default `JWT_SECRET`, seeding refuses the
+  default password, and a warning is logged while `superadmin` still has `mustChangePassword=true`.
+- Security events (login success/failure/lockout, password changes/resets, user and role changes) are
+  logged on the `audit` logger. Login lockout is in-process (per username, `LOGIN_MAX_FAILURES` /
+  `LOGIN_LOCKOUT_MINUTES`); with several workers the limit applies per worker.
 - Files are stored on disk under `UPLOAD_DIR` and served through authenticated routes
   (`/employees/{id}/documents/{docId}`, `/files/{name}`), never as a public static mount.
 - Reference data seeded by migrations: SLA hours per priority (`sla_policies`: High 4h, Medium 8h,

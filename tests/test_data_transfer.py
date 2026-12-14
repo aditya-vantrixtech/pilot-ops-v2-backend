@@ -257,7 +257,7 @@ async def test_import_assets(client, make):
     assert assets["SN-1"]["status"] == "Assigned" and assets["SN-1"]["assignedTo"]["id"] == emp["id"]
     assert assets["SN-2"]["status"] == "Available" and assets["SN-3"]["status"] == "Retired"
     hist = (await client.get(f"/assets/{assets['SN-1']['id']}/history")).json()["data"]
-    assert len(hist) == 1 and hist[0]["employeeId"] == emp["id"] and hist[0]["assignedBy"]["name"] == "Admin"
+    assert len(hist) == 1 and hist[0]["employeeId"] == emp["id"] and hist[0]["assignedBy"]["name"] == "Super Admin"
 
     bad = ASSET_HEADER + (
         "A,SN-1,Laptop,,,,,,2024-01-01,2027-01-01\n"                       # row 2 serial exists

@@ -234,7 +234,7 @@ async def test_document_upload_download_delete(client, make):
     doc = r.json()
     assert doc["name"] == "contract.pdf" and doc["sizeBytes"] == 14 and doc["type"] == "Contract"
     assert doc["employee"]["id"] == emp["id"]
-    assert doc["uploadedBy"] == {"id": "usr_admin", "name": "Admin"}
+    assert doc["uploadedBy"] == {"id": "usr_superadmin", "name": "Super Admin"}
     assert doc["url"].endswith(f"/employees/{emp['id']}/documents/{doc['id']}")
 
     r = await client.get(f"/employees/{emp['id']}/documents/{doc['id']}")

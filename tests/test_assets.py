@@ -46,7 +46,7 @@ async def test_create_with_assignee_opens_assignment(client, make):
     assert a["assignedTo"] == {"id": emp["id"], "name": f"{emp['firstName']} {emp['lastName']}"}
     h = (await client.get(f"/assets/{a['id']}/history")).json()
     assert h["meta"]["total"] == 1 and h["data"][0]["returnedAt"] is None
-    assert h["data"][0]["assignedBy"] == {"id": "usr_admin", "name": "Admin"}
+    assert h["data"][0]["assignedBy"] == {"id": "usr_superadmin", "name": "Super Admin"}
 
 
 async def test_assign_unassign_history_lifecycle(client, make):

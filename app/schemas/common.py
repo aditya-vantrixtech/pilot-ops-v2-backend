@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Generic, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 T = TypeVar("T")
@@ -42,13 +42,18 @@ class Page(CamelModel, Generic[T]):
 
 class CurrentUser(CamelModel):
     id: str
+    username: str
     name: str
-    role: str
+    role: str  # role name
+    permissions: list[str]
+    must_change_password: bool
+    # Internal (never serialized): used for Super Admin checks.
+    role_id: str = Field(default="", exclude=True)
 
 
 def partial(model: type[BaseModel], name: str | None = None) -> type[CamelModel]:
     """Derive a PATCH model: every field of `model` becomes optional (default None)."""
-    from pydantic import Field, create_model
+    from pydantic import create_model
 
     fields = {
         n: (f.annotation | None, Field(None, alias=f.alias)) for n, f in model.model_fields.items()

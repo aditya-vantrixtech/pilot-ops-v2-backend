@@ -3,7 +3,7 @@
 Generated from the running app (`python scripts/gen_api_docs.py`). Source of truth for the contract is the
 OpenAPI schema: live at `/openapi.json` and `/docs`, and saved as `docs/openapi.json` (feed it to `openapi-typescript` to generate FE types).
 
-**120 endpoints.** Base URL `http://localhost:8000/api/v1` (except `/health`).
+**138 endpoints.** Base URL `http://localhost:8000/api/v1` (except `/health`).
 
 ## Conventions
 
@@ -36,7 +36,33 @@ type Page<T> = { data: T[]; meta: { page: number; pageSize: number; total: numbe
 
 ## Endpoints
 
-### Meta
+### Auth
+
+#### `POST /auth/login`
+
+- **Body** (JSON): `LoginInput`
+- **Response**: `200` `Token`
+
+#### `POST /auth/refresh`
+
+Cookie session renewal (also restores a session after a page reload). Rotates the refresh token; send `X-Requested-With: XMLHttpRequest` (no CSRF token needed, so reload works).
+
+- **Response**: `200` `Token`
+
+#### `POST /auth/change-password`
+
+Authenticated (allowed while a password change is forced). Returns a fresh session: tokens and refresh cookies issued before the change stop working.
+
+- **Body** (JSON): `ChangePasswordInput`
+- **Response**: `200` `Token`
+
+#### `POST /auth/logout`
+
+Revokes the refresh-token family and clears the session cookies. A bearer-only client just discards its access token (it expires within minutes).
+
+- **Response**: `204` No Content
+
+### Meta & permission catalog
 
 #### `GET /health`
 
@@ -44,7 +70,74 @@ type Page<T> = { data: T[]; meta: { page: number; pageSize: number; total: numbe
 
 #### `GET /me`
 
+Allowed while a password change is pending (so the UI can read `mustChangePassword`).
+
 - **Response**: `200` `CurrentUser`
+
+#### `GET /permissions`
+
+Permission catalog grouped by module, for the role matrix.
+
+- **Response**: `200` `PermissionGroup[]`
+
+### Users
+
+#### `GET /users`
+
+- **Query**: standard list params (`page`, `pageSize`, `sort`, `search`)
+- **Query** `roleId`?: string
+- **Query** `status`?: string
+- **Response**: `200` `Page<User>`
+
+#### `POST /users`
+
+- **Body** (JSON): `UserInput`
+- **Response**: `201` `User`
+
+#### `GET /users/{userId}`
+
+- **Response**: `200` `User`
+
+#### `PATCH /users/{userId}`
+
+- **Body** (JSON): `UserPatch`
+- **Response**: `200` `User`
+
+#### `DELETE /users/{userId}`
+
+- **Response**: `204` No Content
+
+#### `POST /users/{userId}/reset-password`
+
+Admin reset: sets mustChangePassword=true and invalidates the user's existing tokens.
+
+- **Body** (JSON): `ResetPasswordInput`
+- **Response**: `204` No Content
+
+### Roles
+
+#### `GET /roles`
+
+- **Query**: standard list params (`page`, `pageSize`, `sort`, `search`)
+- **Response**: `200` `Page<Role>`
+
+#### `POST /roles`
+
+- **Body** (JSON): `RoleInput`
+- **Response**: `201` `Role`
+
+#### `GET /roles/{roleId}`
+
+- **Response**: `200` `Role`
+
+#### `PATCH /roles/{roleId}`
+
+- **Body** (JSON): `RolePatch`
+- **Response**: `200` `Role`
+
+#### `DELETE /roles/{roleId}`
+
+- **Response**: `204` No Content
 
 ### Departments & teams
 
@@ -625,6 +718,27 @@ Headcount (excluding inactive) per department, largest first; empty departments 
 
 - **Response**: `200` `RecruitmentDashboard`
 
+### Analytics (client reports)
+
+#### `GET /analytics/client-report`
+
+Candidates of a client with their progress phase. Without `jobId` the report spans every requirement (job) of the client; with it, one requirement. `summary.byPhase` always counts every phase (ignores `phase`) so the UI can render filter chips.
+
+- **Query**: standard list params (`page`, `pageSize`, `sort`, `search`)
+- **Query** `clientId`: string
+- **Query** `jobId`?: string
+- **Query** `phase`?: "applied" | "shortlisted" | "l1" | "l2" | "l3" | "selected" | "joined" | "rejected"
+- **Response**: `200` `ClientReport`
+
+#### `GET /analytics/supply-demand`
+
+Per client requirement: positions opened vs candidates we submitted, with totals in `summary`. Sortable: clientName, requirementName, positionsOpened, candidatesSubmitted, joined, openGap, jobStatus.
+
+- **Query**: standard list params (`page`, `pageSize`, `sort`, `search`)
+- **Query** `clientId`?: string
+- **Query** `jobStatus`?: "Open" | "Closed" | "On Hold"
+- **Response**: `200` `SupplyDemand`
+
 ### Import & export (CSV)
 
 #### `GET /employees/export`
@@ -909,6 +1023,11 @@ interface CandidateStatusInput {
   status: "Applied" | "Screening" | "Technical Round" | "Manager Round" | "HR Round" | "Offer Released" | "Joined" | "Rejected";
 }
 
+interface ChangePasswordInput {
+  currentPassword: string;  // minLength 1
+  newPassword: string;
+}
+
 interface Client {
   id: string;
   createdAt: string /* ISO 8601 UTC */;
@@ -953,6 +1072,33 @@ interface ClientPatch {
   status?: "Active" | "Inactive" | null;
 }
 
+interface ClientReport {
+  client: Ref;
+  job: Ref | null;
+  summary: ClientReportSummary;
+  data: ClientReportRow[];
+  meta: PageMeta;
+}
+
+interface ClientReportRow {
+  candidateId: string;
+  candidateName: string;
+  jobId: string;
+  position: string;
+  phase: string;
+  phaseLabel: string;
+  status: string;
+  interviewScheduled: InterviewScheduled | null;
+  recruiter: Ref;
+  source: string;
+  appliedAt: string /* ISO 8601 UTC */;
+}
+
+interface ClientReportSummary {
+  total: number;
+  byPhase: PhaseCount[];
+}
+
 interface ClientStats {
   jobCount: number;
   openJobCount: number;
@@ -976,8 +1122,11 @@ interface CommentInput {
 
 interface CurrentUser {
   id: string;
+  username: string;
   name: string;
   role: string;
+  permissions: string[];
+  mustChangePassword: boolean;
 }
 
 interface DashboardSummary {
@@ -1285,6 +1434,12 @@ interface InterviewPatch {
   recommendation?: "Hire" | "Proceed" | "Hold" | "Reject" | null;
 }
 
+interface InterviewScheduled {
+  round: string;
+  scheduledAt: string /* ISO 8601 UTC */;
+  mode: string;
+}
+
 interface Job {
   id: string;
   createdAt: string /* ISO 8601 UTC */;
@@ -1347,6 +1502,11 @@ interface JobPatch {
   benefits?: string[] | null;
   postedDate?: string /* YYYY-MM-DD */ | null;
   closingDate?: string /* YYYY-MM-DD */ | null;
+}
+
+interface LoginInput {
+  username: string;  // minLength 1
+  password: string;  // minLength 1
 }
 
 interface Note {
@@ -1475,10 +1635,26 @@ interface Permission {
   granted: boolean;
 }
 
+interface PermissionGroup {
+  module: string;
+  permissions: PermissionItem[];
+}
+
+interface PermissionItem {
+  key: string;
+  action: string;
+}
+
 interface PermissionItemInput {
   id?: string | null;
   name?: string | null;
   granted: boolean;
+}
+
+interface PhaseCount {
+  phase: string;
+  label: string;
+  count: number;
 }
 
 interface PriorityCount {
@@ -1525,6 +1701,33 @@ interface RecruitmentStats {
 interface Ref {
   id: string;
   name: string;
+}
+
+interface ResetPasswordInput {
+  newPassword: string;
+}
+
+interface Role {
+  id: string;
+  createdAt: string /* ISO 8601 UTC */;
+  updatedAt: string /* ISO 8601 UTC */;
+  name: string;
+  description: string;
+  permissions: string[];
+  isSystem: boolean;
+  userCount: number;
+}
+
+interface RoleInput {
+  name: string;  // minLength 1
+  description?: string;
+  permissions?: string[];
+}
+
+interface RolePatch {
+  name?: string | null;  // minLength 1
+  description?: string | null;
+  permissions?: string[] | null;
 }
 
 interface RowError {
@@ -1575,6 +1778,34 @@ interface SourceCount {
 interface StatusCount {
   status: string;
   count: number;
+}
+
+interface SupplyDemand {
+  data: SupplyDemandRow[];
+  meta: PageMeta;
+  summary: SupplyDemandSummary;
+}
+
+interface SupplyDemandRow {
+  clientId: string;
+  clientName: string;
+  jobId: string;
+  requirementName: string;
+  jobStatus: string;
+  positionsOpened: number;
+  candidatesSubmitted: number;
+  selected: number;
+  joined: number;
+  openGap: number;
+  coverage: number | null;
+}
+
+interface SupplyDemandSummary {
+  positionsOpened: number;
+  candidatesSubmitted: number;
+  selected: number;
+  joined: number;
+  openGap: number;
 }
 
 interface TalentMatch {
@@ -1666,5 +1897,47 @@ interface TicketSummary {
   byPriority: PriorityCount[];
   bySla: SlaCount[];
   averageCsat: number | null;
+}
+
+interface Token {
+  accessToken: string;
+  tokenType?: "bearer";  // default "bearer"
+  expiresIn: number;
+  csrfToken?: string | null;
+  user: CurrentUser;
+}
+
+interface User {
+  id: string;
+  createdAt: string /* ISO 8601 UTC */;
+  updatedAt: string /* ISO 8601 UTC */;
+  username: string;
+  name: string;
+  email: string | null;
+  roleId: string;
+  role: Ref;
+  status: string;
+  mustChangePassword: boolean;
+  lastLoginAt: string /* ISO 8601 UTC */ | null;
+  employeeId: string | null;
+}
+
+interface UserInput {
+  username: string;
+  name: string;  // minLength 1
+  email?: string | null;
+  roleId: string;
+  password: string;
+  status?: "active" | "disabled";  // default "active"
+  employeeId?: string | null;
+  mustChangePassword?: boolean;  // default true
+}
+
+interface UserPatch {
+  name?: string | null;
+  email?: string | null;
+  roleId?: string | null;
+  status?: "active" | "disabled" | null;
+  employeeId?: string | null;
 }
 ```

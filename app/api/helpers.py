@@ -3,9 +3,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.employee import Employee
+from app.models.user import User
 from app.schemas.common import Ref
 
 
@@ -29,16 +29,20 @@ async def validate_refs(db: AsyncSession, checks: list[tuple[str, Any, Any]]) ->
 async def actor_refs(db: AsyncSession, ids: set[str]) -> dict[str, Ref]:
     """Resolve ids of acting users (uploaders, comment authors...) to Refs.
 
-    They may be employees or the stub user (no employee row), hence no hard FK.
+    Acting ids are user ids (`usr_...`) or employee ids; there is no hard FK, so rows keep
+    their history if the user/employee is later deleted (the id is then shown as the name).
     """
-    refs: dict[str, Ref] = {}
     ids = {i for i in ids if i}
+    refs: dict[str, Ref] = {}
     if ids:
         rows = (await db.execute(select(Employee).where(Employee.id.in_(ids)))).scalars()
         refs = {e.id: Ref(id=e.id, name=e.name) for e in rows}
-    s = get_settings()
+        rest = ids - refs.keys()
+        if rest:
+            users = (await db.execute(select(User.id, User.name).where(User.id.in_(rest)))).all()
+            refs.update({uid: Ref(id=uid, name=name) for uid, name in users})
     for i in ids - refs.keys():
-        refs[i] = Ref(id=i, name=s.stub_user_name if i == s.stub_user_id else i)
+        refs[i] = Ref(id=i, name=i)
     return refs
 
 

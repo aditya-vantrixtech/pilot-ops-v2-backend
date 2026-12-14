@@ -24,12 +24,143 @@
         }
       }
     },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Login",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Refresh",
+        "description": "Cookie session renewal (also restores a session after a page reload). Rotates the refresh\ntoken; send `X-Requested-With: XMLHttpRequest` (no CSRF token needed, so reload works).",
+        "operationId": "refresh_api_v1_auth_refresh_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/change-password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change Password",
+        "description": "Authenticated (allowed while a password change is forced). Returns a fresh session:\ntokens and refresh cookies issued before the change stop working.",
+        "operationId": "change_password_api_v1_auth_change_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Logout",
+        "description": "Revokes the refresh-token family and clears the session cookies. A bearer-only client\njust discards its access token (it expires within minutes).",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "tags": [
           "meta"
         ],
         "summary": "Me",
+        "description": "Allowed while a password change is pending (so the UI can read `mustChangePassword`).",
         "operationId": "me_api_v1_me_get",
         "responses": {
           "200": {
@@ -38,6 +169,667 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/permissions": {
+      "get": {
+        "tags": [
+          "meta"
+        ],
+        "summary": "Permission Catalog",
+        "description": "Permission catalog grouped by module, for the role matrix.",
+        "operationId": "permission_catalog_api_v1_permissions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionGroup"
+                  },
+                  "type": "array",
+                  "title": "Response Permission Catalog Api V1 Permissions Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/roles": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "List Roles",
+        "operationId": "list_roles_api_v1_roles_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "-createdAt",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_RoleOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Create Role",
+        "operationId": "create_role_api_v1_roles_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/roles/{roleId}": {
+      "get": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Get Role",
+        "operationId": "get_role_api_v1_roles__roleId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roleid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Update Role",
+        "operationId": "update_role_api_v1_roles__roleId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roleid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "roles"
+        ],
+        "summary": "Delete Role",
+        "operationId": "delete_role_api_v1_roles__roleId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Roleid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "List Users",
+        "operationId": "list_users_api_v1_users_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "roleId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Roleid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "-createdAt",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_UserOut_"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Create User",
+        "operationId": "create_user_api_v1_users_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Get User",
+        "operationId": "get_user_api_v1_users__userId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Userid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Update User",
+        "operationId": "update_user_api_v1_users__userId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Userid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Delete User",
+        "operationId": "delete_user_api_v1_users__userId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Userid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/{userId}/reset-password": {
+      "post": {
+        "tags": [
+          "users"
+        ],
+        "summary": "Reset Password",
+        "description": "Admin reset: sets mustChangePassword=true and invalidates the user's existing tokens.",
+        "operationId": "reset_password_api_v1_users__userId__reset_password_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Userid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -53,6 +845,11 @@
         "summary": "Export Employees",
         "description": "CSV of employees matching the same filters as `GET /employees`.",
         "operationId": "export_employees_api_v1_employees_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -180,6 +977,11 @@
         "summary": "Export Assets",
         "description": "CSV of assets matching the same filters as `GET /assets`.",
         "operationId": "export_assets_api_v1_assets_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -291,6 +1093,11 @@
         "summary": "Export Candidates",
         "description": "CSV of candidates matching the same filters as `GET /candidates`.",
         "operationId": "export_candidates_api_v1_candidates_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -418,6 +1225,11 @@
         "summary": "Export Jobs",
         "description": "CSV of jobs matching the same filters as `GET /jobs`.",
         "operationId": "export_jobs_api_v1_jobs_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -529,6 +1341,11 @@
         "summary": "Export Tickets",
         "description": "CSV of tickets matching the same filters as `GET /tickets`.",
         "operationId": "export_tickets_api_v1_tickets_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -688,6 +1505,11 @@
         "summary": "Export Skills",
         "description": "CSV of skills matching the same filters as `GET /skills`.",
         "operationId": "export_skills_api_v1_skills_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -783,6 +1605,11 @@
         "summary": "Export Clients",
         "description": "CSV of clients matching the same filters as `GET /clients`.",
         "operationId": "export_clients_api_v1_clients_export_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "sort",
@@ -862,6 +1689,11 @@
         "summary": "Import Employees",
         "description": "Bulk-create employees. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Employee Code, First Name, Last Name, Email, Title, Role, Department, Team, Join Date. Department, Team (within that department), Manager (employee code, email or full name; may be another row of the same file) and Skills are given by name. Unknown names are reported, never auto-created.",
         "operationId": "import_employees_api_v1_employees_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "dryRun",
@@ -918,6 +1750,11 @@
         "summary": "Import Assets",
         "description": "Bulk-create assets. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required columns: Name, Serial Number, Category, Purchase Date, Warranty Expiry. `Assigned To` (employee code, email or full name) assigns the asset and sets its status to Assigned.",
         "operationId": "import_assets_api_v1_assets_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "dryRun",
@@ -974,6 +1811,11 @@
         "summary": "Import Skills",
         "description": "Bulk-create skills. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.",
         "operationId": "import_skills_api_v1_skills_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "dryRun",
@@ -1030,6 +1872,11 @@
         "summary": "Import Clients",
         "description": "Bulk-create clients. Upload a CSV (UTF-8; header row required; `,` `;` or tab delimited; max 5 MB / 5000 rows). Columns are matched by header name, case-insensitively, and use the same headers as the export. All-or-nothing: if any row has a problem nothing is imported and `errors` lists every problem with its spreadsheet row number. Use `dryRun=true` to validate first. List cells (skills, aliases, ...) are separated by `;`. Required column: Name.",
         "operationId": "import_clients_api_v1_clients_import_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "dryRun",
@@ -1085,6 +1932,11 @@
         ],
         "summary": "List Departments",
         "operationId": "list_departments_api_v1_departments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "page",
@@ -1165,6 +2017,11 @@
         ],
         "summary": "Create Department",
         "operationId": "create_department_api_v1_departments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1206,6 +2063,11 @@
         ],
         "summary": "Get Department",
         "operationId": "get_department_api_v1_departments__departmentId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "departmentId",
@@ -1246,6 +2108,11 @@
         ],
         "summary": "Update Department",
         "operationId": "update_department_api_v1_departments__departmentId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "departmentId",
@@ -1296,6 +2163,11 @@
         ],
         "summary": "Delete Department",
         "operationId": "delete_department_api_v1_departments__departmentId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "departmentId",
@@ -1331,6 +2203,11 @@
         ],
         "summary": "List Teams",
         "operationId": "list_teams_api_v1_teams_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "departmentId",
@@ -1427,6 +2304,11 @@
         ],
         "summary": "Create Team",
         "operationId": "create_team_api_v1_teams_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1468,6 +2350,11 @@
         ],
         "summary": "Get Team",
         "operationId": "get_team_api_v1_teams__teamId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "teamId",
@@ -1508,6 +2395,11 @@
         ],
         "summary": "Update Team",
         "operationId": "update_team_api_v1_teams__teamId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "teamId",
@@ -1558,6 +2450,11 @@
         ],
         "summary": "Delete Team",
         "operationId": "delete_team_api_v1_teams__teamId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "teamId",
@@ -1593,6 +2490,11 @@
         ],
         "summary": "List Employees",
         "operationId": "list_employees_api_v1_employees_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "departmentId",
@@ -1737,6 +2639,11 @@
         ],
         "summary": "Create Employee",
         "operationId": "create_employee_api_v1_employees_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -1778,6 +2685,11 @@
         ],
         "summary": "Upcoming Birthdays",
         "operationId": "upcoming_birthdays_api_v1_employees_birthdays_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "days",
@@ -1827,6 +2739,11 @@
         ],
         "summary": "Get Employee",
         "operationId": "get_employee_api_v1_employees__employeeId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -1867,6 +2784,11 @@
         ],
         "summary": "Update Employee",
         "operationId": "update_employee_api_v1_employees__employeeId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -1918,6 +2840,11 @@
         "summary": "Delete Employee",
         "description": "Soft delete: the employee is kept (documents, history, references) and set inactive.",
         "operationId": "delete_employee_api_v1_employees__employeeId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -1953,6 +2880,11 @@
         ],
         "summary": "List Contacts",
         "operationId": "list_contacts_api_v1_employees__employeeId__emergency_contacts_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -1997,6 +2929,11 @@
         ],
         "summary": "Create Contact",
         "operationId": "create_contact_api_v1_employees__employeeId__emergency_contacts_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2049,6 +2986,11 @@
         ],
         "summary": "Update Contact",
         "operationId": "update_contact_api_v1_employees__employeeId__emergency_contacts__contactId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2108,6 +3050,11 @@
         ],
         "summary": "Delete Contact",
         "operationId": "delete_contact_api_v1_employees__employeeId__emergency_contacts__contactId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2152,6 +3099,11 @@
         ],
         "summary": "List History",
         "operationId": "list_history_api_v1_employees__employeeId__employment_history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2196,6 +3148,11 @@
         ],
         "summary": "Create History",
         "operationId": "create_history_api_v1_employees__employeeId__employment_history_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2248,6 +3205,11 @@
         ],
         "summary": "Update History",
         "operationId": "update_history_api_v1_employees__employeeId__employment_history__recordId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2307,6 +3269,11 @@
         ],
         "summary": "Delete History",
         "operationId": "delete_history_api_v1_employees__employeeId__employment_history__recordId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2351,6 +3318,11 @@
         ],
         "summary": "Create Task",
         "operationId": "create_task_api_v1_employees__employeeId__onboarding_tasks_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2403,6 +3375,11 @@
         ],
         "summary": "Update Task",
         "operationId": "update_task_api_v1_employees__employeeId__onboarding_tasks__taskId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2462,6 +3439,11 @@
         ],
         "summary": "Delete Task",
         "operationId": "delete_task_api_v1_employees__employeeId__onboarding_tasks__taskId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2506,6 +3488,11 @@
         ],
         "summary": "Create Step",
         "operationId": "create_step_api_v1_employees__employeeId__offboarding_steps_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2558,6 +3545,11 @@
         ],
         "summary": "Update Step",
         "operationId": "update_step_api_v1_employees__employeeId__offboarding_steps__stepId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2617,6 +3609,11 @@
         ],
         "summary": "Delete Step",
         "operationId": "delete_step_api_v1_employees__employeeId__offboarding_steps__stepId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2662,6 +3659,11 @@
         "summary": "Put Permissions",
         "description": "Upsert. Known id -> update `granted` (and `name` if sent); otherwise create (needs `name`).",
         "operationId": "put_permissions_api_v1_employees__employeeId__permissions_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2722,6 +3724,11 @@
         ],
         "summary": "Put Probation",
         "operationId": "put_probation_api_v1_employees__employeeId__probation_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2774,6 +3781,11 @@
         ],
         "summary": "Upload Document",
         "operationId": "upload_document_api_v1_employees__employeeId__documents_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2824,6 +3836,11 @@
         ],
         "summary": "List Employee Documents",
         "operationId": "list_employee_documents_api_v1_employees__employeeId__documents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2870,6 +3887,11 @@
         ],
         "summary": "Download Document",
         "operationId": "download_document_api_v1_employees__employeeId__documents__docId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2917,6 +3939,11 @@
         ],
         "summary": "Delete Document",
         "operationId": "delete_document_api_v1_employees__employeeId__documents__docId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "employeeId",
@@ -2976,7 +4003,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/documents": {
@@ -2987,6 +4019,11 @@
         "summary": "Documents By Employee",
         "description": "Documents grouped by employee (inactive employees excluded).",
         "operationId": "documents_by_employee_api_v1_documents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "search",
@@ -3085,6 +4122,11 @@
         ],
         "summary": "Download File",
         "operationId": "download_file_api_v1_files__stored_name__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "stored_name",
@@ -3125,6 +4167,11 @@
         ],
         "summary": "List Assets",
         "operationId": "list_assets_api_v1_assets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "category",
@@ -3253,6 +4300,11 @@
         ],
         "summary": "Create Asset",
         "operationId": "create_asset_api_v1_assets_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3295,6 +4347,11 @@
         "summary": "Expiring Assets",
         "description": "Warranties expiring from today through today + `days` (Retired assets excluded), soonest first.",
         "operationId": "expiring_assets_api_v1_assets_expiring_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "days",
@@ -3352,6 +4409,11 @@
         ],
         "summary": "Get Asset",
         "operationId": "get_asset_api_v1_assets__assetId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3393,6 +4455,11 @@
         "summary": "Update Asset",
         "description": "Keeps `assignedToId` and `status` consistent: assigned <=> status \"Assigned\".",
         "operationId": "update_asset_api_v1_assets__assetId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3443,6 +4510,11 @@
         ],
         "summary": "Delete Asset",
         "operationId": "delete_asset_api_v1_assets__assetId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3478,6 +4550,11 @@
         ],
         "summary": "Assign Asset",
         "operationId": "assign_asset_api_v1_assets__assetId__assign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3530,6 +4607,11 @@
         ],
         "summary": "Unassign Asset",
         "operationId": "unassign_asset_api_v1_assets__assetId__unassign_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3572,6 +4654,11 @@
         ],
         "summary": "Asset History",
         "operationId": "asset_history_api_v1_assets__assetId__history_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "assetId",
@@ -3664,6 +4751,11 @@
         "summary": "List Tickets",
         "description": "`slaStatus` is one of \"Within SLA\", \"Breached\", \"Completed\". `employeeId` filters by requester.",
         "operationId": "list_tickets_api_v1_tickets_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -3841,6 +4933,11 @@
         "summary": "Create Ticket",
         "description": "Server sets id (TKT-####), status Open, dueAt (SLA policy by priority) and slaStatus.",
         "operationId": "create_ticket_api_v1_tickets_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -3893,7 +4990,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/tickets/{ticketId}": {
@@ -3903,6 +5005,11 @@
         ],
         "summary": "Get Ticket",
         "operationId": "get_ticket_api_v1_tickets__ticketId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -3944,6 +5051,11 @@
         "summary": "Update Ticket",
         "description": "Edit, reassign and change status. A priority change recomputes dueAt from creation time.",
         "operationId": "update_ticket_api_v1_tickets__ticketId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -3996,6 +5108,11 @@
         ],
         "summary": "Add Comment",
         "operationId": "add_comment_api_v1_tickets__ticketId__comments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -4048,6 +5165,11 @@
         ],
         "summary": "Add Attachment",
         "operationId": "add_attachment_api_v1_tickets__ticketId__attachments_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -4100,6 +5222,11 @@
         ],
         "summary": "Delete Attachment",
         "operationId": "delete_attachment_api_v1_tickets__ticketId__attachments__attachmentId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -4144,6 +5271,11 @@
         ],
         "summary": "Rate Ticket",
         "operationId": "rate_ticket_api_v1_tickets__ticketId__rating_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "ticketId",
@@ -4196,6 +5328,11 @@
         ],
         "summary": "List Skills",
         "operationId": "list_skills_api_v1_skills_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -4308,6 +5445,11 @@
         ],
         "summary": "Create Skill",
         "operationId": "create_skill_api_v1_skills_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4349,6 +5491,11 @@
         ],
         "summary": "Get Skill",
         "operationId": "get_skill_api_v1_skills__skillId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "skillId",
@@ -4389,6 +5536,11 @@
         ],
         "summary": "Update Skill",
         "operationId": "update_skill_api_v1_skills__skillId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "skillId",
@@ -4439,6 +5591,11 @@
         ],
         "summary": "Delete Skill",
         "operationId": "delete_skill_api_v1_skills__skillId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "skillId",
@@ -4474,6 +5631,11 @@
         ],
         "summary": "List Clients",
         "operationId": "list_clients_api_v1_clients_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -4570,6 +5732,11 @@
         ],
         "summary": "Create Client",
         "operationId": "create_client_api_v1_clients_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -4611,6 +5778,11 @@
         ],
         "summary": "Get Client",
         "operationId": "get_client_api_v1_clients__clientId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4651,6 +5823,11 @@
         ],
         "summary": "Update Client",
         "operationId": "update_client_api_v1_clients__clientId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4701,6 +5878,11 @@
         ],
         "summary": "Delete Client",
         "operationId": "delete_client_api_v1_clients__clientId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4736,6 +5918,11 @@
         ],
         "summary": "Client Jobs",
         "operationId": "client_jobs_api_v1_clients__clientId__jobs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4827,6 +6014,11 @@
         ],
         "summary": "Client Candidates",
         "operationId": "client_candidates_api_v1_clients__clientId__candidates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4918,6 +6110,11 @@
         ],
         "summary": "Client Stats",
         "operationId": "client_stats_api_v1_clients__clientId__stats_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "clientId",
@@ -4960,6 +6157,11 @@
         ],
         "summary": "List Jobs",
         "operationId": "list_jobs_api_v1_jobs_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -5088,6 +6290,11 @@
         ],
         "summary": "Create Job",
         "operationId": "create_job_api_v1_jobs_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5129,6 +6336,11 @@
         ],
         "summary": "Get Job",
         "operationId": "get_job_api_v1_jobs__jobId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5169,6 +6381,11 @@
         ],
         "summary": "Update Job",
         "operationId": "update_job_api_v1_jobs__jobId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5219,6 +6436,11 @@
         ],
         "summary": "Delete Job",
         "operationId": "delete_job_api_v1_jobs__jobId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5255,6 +6477,11 @@
         "summary": "Publish Job",
         "description": "Opens a Closed or On Hold job for applications (jobs have no separate draft status).\n\n409 if it is already Open; 422 if `closingDate` is in the past (update it first). A `postedDate`\nin the future is moved to today.",
         "operationId": "publish_job_api_v1_jobs__jobId__publish_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5297,6 +6524,11 @@
         ],
         "summary": "Job Applicants",
         "operationId": "job_applicants_api_v1_jobs__jobId__applicants_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5388,6 +6620,11 @@
         ],
         "summary": "Job Pipeline",
         "operationId": "job_pipeline_api_v1_jobs__jobId__pipeline_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5435,6 +6672,11 @@
         "summary": "Job Matches",
         "description": "Employees and external candidates ranked by how many of the job's required skills they have.\n\nAliases count (a \"JS\" skill matches someone holding \"JavaScript\"). Only people matching at\nleast one required skill are returned; a job with no required skills has no matches (0%).\nCandidates who are Rejected or already Joined are excluded.",
         "operationId": "job_matches_api_v1_jobs__jobId__matches_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "jobId",
@@ -5526,6 +6768,11 @@
         ],
         "summary": "List Candidates",
         "operationId": "list_candidates_api_v1_candidates_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -5670,6 +6917,11 @@
         ],
         "summary": "Create Candidate",
         "operationId": "create_candidate_api_v1_candidates_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -5711,6 +6963,11 @@
         ],
         "summary": "Get Candidate",
         "operationId": "get_candidate_api_v1_candidates__candidateId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5751,6 +7008,11 @@
         ],
         "summary": "Update Candidate",
         "operationId": "update_candidate_api_v1_candidates__candidateId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5802,6 +7064,11 @@
         "summary": "Delete Candidate",
         "description": "Documents and notes go with the candidate; interviews/offers block deletion (409).",
         "operationId": "delete_candidate_api_v1_candidates__candidateId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5837,6 +7104,11 @@
         ],
         "summary": "Update Candidate Status",
         "operationId": "update_candidate_status_api_v1_candidates__candidateId__status_patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5889,6 +7161,11 @@
         ],
         "summary": "List Documents",
         "operationId": "list_documents_api_v1_candidates__candidateId__documents_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5933,6 +7210,11 @@
         ],
         "summary": "Upload Document",
         "operationId": "upload_document_api_v1_candidates__candidateId__documents_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -5985,6 +7267,11 @@
         ],
         "summary": "Delete Document",
         "operationId": "delete_document_api_v1_candidates__candidateId__documents__docId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6029,6 +7316,11 @@
         ],
         "summary": "Candidate Interviews",
         "operationId": "candidate_interviews_api_v1_candidates__candidateId__interviews_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6120,6 +7412,11 @@
         ],
         "summary": "Candidate Offers",
         "operationId": "candidate_offers_api_v1_candidates__candidateId__offers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6211,6 +7508,11 @@
         ],
         "summary": "List Notes",
         "operationId": "list_notes_api_v1_candidates__candidateId__notes_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6255,6 +7557,11 @@
         ],
         "summary": "Add Note",
         "operationId": "add_note_api_v1_candidates__candidateId__notes_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6308,6 +7615,11 @@
         "summary": "List Interviews",
         "description": "`from` / `to` accept YYYY-MM-DD or an ISO datetime; a date-only `to` includes that whole day.",
         "operationId": "list_interviews_api_v1_interviews_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "candidateId",
@@ -6468,6 +7780,11 @@
         ],
         "summary": "Create Interview",
         "operationId": "create_interview_api_v1_interviews_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -6509,6 +7826,11 @@
         ],
         "summary": "Get Interview",
         "operationId": "get_interview_api_v1_interviews__interviewId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "interviewId",
@@ -6550,6 +7872,11 @@
         "summary": "Update Interview",
         "description": "Reschedule, cancel, feedback, rating.\n\nChanging scheduledAt on a Scheduled interview marks it Rescheduled. Moving a Completed or\nCancelled interview needs an explicit status.",
         "operationId": "update_interview_api_v1_interviews__interviewId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "interviewId",
@@ -6600,6 +7927,11 @@
         ],
         "summary": "Delete Interview",
         "operationId": "delete_interview_api_v1_interviews__interviewId__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "interviewId",
@@ -6635,6 +7967,11 @@
         ],
         "summary": "List Offers",
         "operationId": "list_offers_api_v1_offers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "status",
@@ -6764,6 +8101,11 @@
         "summary": "Create Offer",
         "description": "Always created as Draft.",
         "operationId": "create_offer_api_v1_offers_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -6817,7 +8159,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/offers/{offerId}": {
@@ -6827,6 +8174,11 @@
         ],
         "summary": "Get Offer",
         "operationId": "get_offer_api_v1_offers__offerId__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "offerId",
@@ -6868,6 +8220,11 @@
         "summary": "Update Offer",
         "description": "Accept / reject / expire a Released offer. Terms (CTC, dates, approver) only change in Draft.",
         "operationId": "update_offer_api_v1_offers__offerId__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "offerId",
@@ -6920,6 +8277,11 @@
         ],
         "summary": "Release Offer",
         "operationId": "release_offer_api_v1_offers__offerId__release_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
             "name": "offerId",
@@ -6973,7 +8335,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/dashboard/employee-distribution": {
@@ -6999,7 +8366,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/dashboard/ticket-status": {
@@ -7024,7 +8396,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
       }
     },
     "/api/v1/recruitment/dashboard": {
@@ -7041,6 +8418,277 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RecruitmentDashboard"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/analytics/client-report": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Client Report",
+        "description": "Candidates of a client with their progress phase.\n\nWithout `jobId` the report spans every requirement (job) of the client; with it, one requirement.\n`summary.byPhase` always counts every phase (ignores `phase`) so the UI can render filter chips.",
+        "operationId": "client_report_api_v1_analytics_client_report_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Clientid"
+            }
+          },
+          {
+            "name": "jobId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Omit for all requirements",
+              "title": "Jobid"
+            },
+            "description": "Omit for all requirements"
+          },
+          {
+            "name": "phase",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "applied",
+                    "shortlisted",
+                    "l1",
+                    "l2",
+                    "l3",
+                    "selected",
+                    "joined",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phase"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "-createdAt",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientReport"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/analytics/supply-demand": {
+      "get": {
+        "tags": [
+          "analytics"
+        ],
+        "summary": "Supply Demand",
+        "description": "Per client requirement: positions opened vs candidates we submitted, with totals in `summary`.\n\nSortable: clientName, requirementName, positionsOpened, candidatesSubmitted, joined, openGap, jobStatus.",
+        "operationId": "supply_demand_api_v1_analytics_supply_demand_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "clientId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Clientid"
+            }
+          },
+          {
+            "name": "jobStatus",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "Open",
+                    "Closed",
+                    "On Hold"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Jobstatus"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 20,
+              "title": "Pagesize"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "-createdAt",
+              "title": "Sort"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplyDemand"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -8222,6 +9870,26 @@
         ],
         "title": "CandidateStatusIn"
       },
+      "ChangePasswordIn": {
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Currentpassword"
+          },
+          "newPassword": {
+            "type": "string",
+            "title": "Newpassword"
+          }
+        },
+        "type": "object",
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "title": "ChangePasswordIn"
+      },
       "ClientIn": {
         "properties": {
           "name": {
@@ -8534,6 +10202,135 @@
         "type": "object",
         "title": "ClientPatch"
       },
+      "ClientReport": {
+        "properties": {
+          "client": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Ref"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ClientReportSummary"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/ClientReportRow"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client",
+          "job",
+          "summary",
+          "data",
+          "meta"
+        ],
+        "title": "ClientReport"
+      },
+      "ClientReportRow": {
+        "properties": {
+          "candidateId": {
+            "type": "string",
+            "title": "Candidateid"
+          },
+          "candidateName": {
+            "type": "string",
+            "title": "Candidatename"
+          },
+          "jobId": {
+            "type": "string",
+            "title": "Jobid"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "phaseLabel": {
+            "type": "string",
+            "title": "Phaselabel"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "interviewScheduled": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InterviewScheduled"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recruiter": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "appliedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Appliedat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "candidateId",
+          "candidateName",
+          "jobId",
+          "position",
+          "phase",
+          "phaseLabel",
+          "status",
+          "interviewScheduled",
+          "recruiter",
+          "source",
+          "appliedAt"
+        ],
+        "title": "ClientReportRow"
+      },
+      "ClientReportSummary": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "byPhase": {
+            "items": {
+              "$ref": "#/components/schemas/PhaseCount"
+            },
+            "type": "array",
+            "title": "Byphase"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "byPhase"
+        ],
+        "title": "ClientReportSummary"
+      },
       "ClientStats": {
         "properties": {
           "jobCount": {
@@ -8628,6 +10425,10 @@
             "type": "string",
             "title": "Id"
           },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
           "name": {
             "type": "string",
             "title": "Name"
@@ -8635,13 +10436,27 @@
           "role": {
             "type": "string",
             "title": "Role"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "title": "Mustchangepassword"
           }
         },
         "type": "object",
         "required": [
           "id",
+          "username",
           "name",
-          "role"
+          "role",
+          "permissions",
+          "mustChangePassword"
         ],
         "title": "CurrentUser"
       },
@@ -10876,6 +12691,30 @@
         "type": "object",
         "title": "InterviewPatch"
       },
+      "InterviewScheduled": {
+        "properties": {
+          "round": {
+            "type": "string",
+            "title": "Round"
+          },
+          "scheduledAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduledat"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "round",
+          "scheduledAt",
+          "mode"
+        ],
+        "title": "InterviewScheduled"
+      },
       "JobIn": {
         "properties": {
           "title": {
@@ -11349,6 +13188,28 @@
         },
         "type": "object",
         "title": "JobPatch"
+      },
+      "LoginIn": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginIn"
       },
       "NoteIn": {
         "properties": {
@@ -12226,6 +14087,26 @@
         ],
         "title": "Page[OfferOut]"
       },
+      "Page_RoleOut_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/RoleOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Page[RoleOut]"
+      },
       "Page_SkillOut_": {
         "properties": {
           "data": {
@@ -12306,6 +14187,65 @@
         ],
         "title": "Page[TicketOut]"
       },
+      "Page_UserOut_": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/UserOut"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "Page[UserOut]"
+      },
+      "PermissionGroup": {
+        "properties": {
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/PermissionItem"
+            },
+            "type": "array",
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "required": [
+          "module",
+          "permissions"
+        ],
+        "title": "PermissionGroup"
+      },
+      "PermissionItem": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "action"
+        ],
+        "title": "PermissionItem"
+      },
       "PermissionItemIn": {
         "properties": {
           "id": {
@@ -12369,6 +14309,29 @@
           "granted"
         ],
         "title": "PermissionOut"
+      },
+      "PhaseCount": {
+        "properties": {
+          "phase": {
+            "type": "string",
+            "title": "Phase"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "phase",
+          "label",
+          "count"
+        ],
+        "title": "PhaseCount"
       },
       "PriorityCount": {
         "properties": {
@@ -12621,6 +14584,146 @@
           "name"
         ],
         "title": "Ref"
+      },
+      "ResetPasswordIn": {
+        "properties": {
+          "newPassword": {
+            "type": "string",
+            "title": "Newpassword"
+          }
+        },
+        "type": "object",
+        "required": [
+          "newPassword"
+        ],
+        "title": "ResetPasswordIn"
+      },
+      "RoleIn": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Description",
+            "default": ""
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "RoleIn"
+      },
+      "RoleOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "isSystem": {
+            "type": "boolean",
+            "title": "Issystem"
+          },
+          "userCount": {
+            "type": "integer",
+            "title": "Usercount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "updatedAt",
+          "name",
+          "description",
+          "permissions",
+          "isSystem",
+          "userCount"
+        ],
+        "title": "RoleOut"
+      },
+      "RolePatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "permissions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Permissions"
+          }
+        },
+        "type": "object",
+        "title": "RolePatch"
       },
       "RowError": {
         "properties": {
@@ -12880,6 +14983,133 @@
           "count"
         ],
         "title": "StatusCount"
+      },
+      "SupplyDemand": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/SupplyDemandRow"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PageMeta"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/SupplyDemandSummary"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "meta",
+          "summary"
+        ],
+        "title": "SupplyDemand"
+      },
+      "SupplyDemandRow": {
+        "properties": {
+          "clientId": {
+            "type": "string",
+            "title": "Clientid"
+          },
+          "clientName": {
+            "type": "string",
+            "title": "Clientname"
+          },
+          "jobId": {
+            "type": "string",
+            "title": "Jobid"
+          },
+          "requirementName": {
+            "type": "string",
+            "title": "Requirementname"
+          },
+          "jobStatus": {
+            "type": "string",
+            "title": "Jobstatus"
+          },
+          "positionsOpened": {
+            "type": "integer",
+            "title": "Positionsopened"
+          },
+          "candidatesSubmitted": {
+            "type": "integer",
+            "title": "Candidatessubmitted"
+          },
+          "selected": {
+            "type": "integer",
+            "title": "Selected"
+          },
+          "joined": {
+            "type": "integer",
+            "title": "Joined"
+          },
+          "openGap": {
+            "type": "integer",
+            "title": "Opengap"
+          },
+          "coverage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "clientId",
+          "clientName",
+          "jobId",
+          "requirementName",
+          "jobStatus",
+          "positionsOpened",
+          "candidatesSubmitted",
+          "selected",
+          "joined",
+          "openGap",
+          "coverage"
+        ],
+        "title": "SupplyDemandRow"
+      },
+      "SupplyDemandSummary": {
+        "properties": {
+          "positionsOpened": {
+            "type": "integer",
+            "title": "Positionsopened"
+          },
+          "candidatesSubmitted": {
+            "type": "integer",
+            "title": "Candidatessubmitted"
+          },
+          "selected": {
+            "type": "integer",
+            "title": "Selected"
+          },
+          "joined": {
+            "type": "integer",
+            "title": "Joined"
+          },
+          "openGap": {
+            "type": "integer",
+            "title": "Opengap"
+          }
+        },
+        "type": "object",
+        "required": [
+          "positionsOpened",
+          "candidatesSubmitted",
+          "selected",
+          "joined",
+          "openGap"
+        ],
+        "title": "SupplyDemandSummary"
       },
       "TalentMatch": {
         "properties": {
@@ -13476,6 +15706,269 @@
         ],
         "title": "TicketSummary"
       },
+      "TokenOut": {
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "title": "Accesstoken"
+          },
+          "tokenType": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Tokentype",
+            "default": "bearer"
+          },
+          "expiresIn": {
+            "type": "integer",
+            "title": "Expiresin"
+          },
+          "csrfToken": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csrftoken"
+          },
+          "user": {
+            "$ref": "#/components/schemas/CurrentUser"
+          }
+        },
+        "type": "object",
+        "required": [
+          "accessToken",
+          "expiresIn",
+          "user"
+        ],
+        "title": "TokenOut"
+      },
+      "UserIn": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 150,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "roleId": {
+            "type": "string",
+            "title": "Roleid"
+          },
+          "password": {
+            "type": "string",
+            "title": "Password"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ],
+            "title": "Status",
+            "default": "active"
+          },
+          "employeeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employeeid"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "title": "Mustchangepassword",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "name",
+          "roleId",
+          "password"
+        ],
+        "title": "UserIn"
+      },
+      "UserOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Createdat"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updatedat"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "roleId": {
+            "type": "string",
+            "title": "Roleid"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Ref"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "title": "Mustchangepassword"
+          },
+          "lastLoginAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lastloginat"
+          },
+          "employeeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employeeid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "createdAt",
+          "updatedAt",
+          "username",
+          "name",
+          "email",
+          "roleId",
+          "role",
+          "status",
+          "mustChangePassword",
+          "lastLoginAt",
+          "employeeId"
+        ],
+        "title": "UserOut"
+      },
+      "UserPatch": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 150
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "roleId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roleid"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "disabled"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "employeeId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employeeid"
+          }
+        },
+        "type": "object",
+        "title": "UserPatch",
+        "description": "Only fields that are sent change; name, roleId and status cannot be null."
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -13515,6 +16008,12 @@
           "type"
         ],
         "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

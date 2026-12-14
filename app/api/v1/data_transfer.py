@@ -5,9 +5,9 @@ Registered before the resource routers so `/employees/export` is not read as `/e
 
 from datetime import date
 
-from fastapi import APIRouter, File, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 
-from app.api.deps import DB, CurrentUserDep, ListParams
+from app.api.deps import DB, CurrentUserDep, ListParams, require_any, require_permission
 from app.api.v1.assets import list_assets_core
 from app.api.v1.candidates import list_candidates_core
 from app.api.v1.clients import list_clients_core
@@ -47,7 +47,7 @@ def _csv(columns, items, name: str):
 
 
 # ---- export ---------------------------------------------------------------------
-@router.get("/employees/export", responses=CSV)
+@router.get("/employees/export", dependencies=[Depends(require_permission("employees:export"))], responses=CSV)
 async def export_employees(
     db: DB,
     _u: CurrentUserDep,
@@ -66,7 +66,7 @@ async def export_employees(
     return _csv(exports.EMPLOYEES, items, "employees")
 
 
-@router.get("/assets/export", responses=CSV)
+@router.get("/assets/export", dependencies=[Depends(require_permission("assets:export"))], responses=CSV)
 async def export_assets(
     db: DB,
     _u: CurrentUserDep,
@@ -83,7 +83,7 @@ async def export_assets(
     return _csv(exports.ASSETS, items, "assets")
 
 
-@router.get("/candidates/export", responses=CSV)
+@router.get("/candidates/export", dependencies=[Depends(require_permission("recruitment:export"))], responses=CSV)
 async def export_candidates(
     db: DB,
     _u: CurrentUserDep,
@@ -102,7 +102,7 @@ async def export_candidates(
     return _csv(exports.CANDIDATES, items, "candidates")
 
 
-@router.get("/jobs/export", responses=CSV)
+@router.get("/jobs/export", dependencies=[Depends(require_permission("recruitment:export"))], responses=CSV)
 async def export_jobs(
     db: DB,
     _u: CurrentUserDep,
@@ -119,7 +119,7 @@ async def export_jobs(
     return _csv(exports.JOBS, items, "jobs")
 
 
-@router.get("/tickets/export", responses=CSV)
+@router.get("/tickets/export", dependencies=[Depends(require_permission("helpdesk:view"))], responses=CSV)
 async def export_tickets(
     db: DB,
     _u: CurrentUserDep,
@@ -140,7 +140,7 @@ async def export_tickets(
     return _csv(exports.TICKETS, items, "tickets")
 
 
-@router.get("/skills/export", responses=CSV)
+@router.get("/skills/export", dependencies=[Depends(require_any("employees:export", "recruitment:export"))], responses=CSV)
 async def export_skills(
     db: DB,
     _u: CurrentUserDep,
@@ -154,7 +154,7 @@ async def export_skills(
     return _csv(exports.SKILLS, items, "skills")
 
 
-@router.get("/clients/export", responses=CSV)
+@router.get("/clients/export", dependencies=[Depends(require_permission("recruitment:export"))], responses=CSV)
 async def export_clients(
     db: DB,
     _u: CurrentUserDep,
@@ -179,7 +179,7 @@ _IMPORT_DOC = (
 )
 
 
-@router.post("/employees/import", response_model=ImportReport)
+@router.post("/employees/import", dependencies=[Depends(require_permission("employees:create"))], response_model=ImportReport)
 async def import_employees(
     db: DB, _u: CurrentUserDep, file: UploadFile = File(...), dry_run: bool = DRY
 ):
@@ -195,7 +195,7 @@ import_employees.__doc__ = (
 )
 
 
-@router.post("/assets/import", response_model=ImportReport)
+@router.post("/assets/import", dependencies=[Depends(require_permission("assets:create"))], response_model=ImportReport)
 async def import_assets(
     db: DB, user: CurrentUserDep, file: UploadFile = File(...), dry_run: bool = DRY
 ):
@@ -210,7 +210,7 @@ import_assets.__doc__ = (
 )
 
 
-@router.post("/skills/import", response_model=ImportReport)
+@router.post("/skills/import", dependencies=[Depends(require_any("employees:create", "recruitment:create"))], response_model=ImportReport)
 async def import_skills(
     db: DB, _u: CurrentUserDep, file: UploadFile = File(...), dry_run: bool = DRY
 ):
@@ -221,7 +221,7 @@ async def import_skills(
 import_skills.__doc__ = "Bulk-create skills. " + _IMPORT_DOC + " Required column: Name."
 
 
-@router.post("/clients/import", response_model=ImportReport)
+@router.post("/clients/import", dependencies=[Depends(require_permission("recruitment:create"))], response_model=ImportReport)
 async def import_clients(
     db: DB, _u: CurrentUserDep, file: UploadFile = File(...), dry_run: bool = DRY
 ):

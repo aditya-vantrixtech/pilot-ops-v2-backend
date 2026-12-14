@@ -46,7 +46,7 @@ class AssetAssignment(TimestampMixin, Base):
     employee_id: Mapped[str] = mapped_column(ForeignKey("employees.id"), index=True)
     assigned_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # The acting user may be the auth stub (no employee row): no FK.
+    # The acting user is a user id (usr_...) or employee id: no FK.
     assigned_by_id: Mapped[str] = mapped_column(String(40))
 
     employee: Mapped[Employee] = relationship(foreign_keys=[employee_id], lazy="raise_on_sql")

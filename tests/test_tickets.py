@@ -142,7 +142,7 @@ async def test_comments(client, base):
     r = await client.post(f"/tickets/{t['id']}/comments", json={"message": "Looking into it"})
     assert r.status_code == 201
     c = r.json()
-    assert c["author"] == {"id": "usr_admin", "name": "Admin"} and c["ticketId"] == t["id"]
+    assert c["author"] == {"id": "usr_superadmin", "name": "Super Admin"} and c["ticketId"] == t["id"]
     assert c["createdAt"]
     r = await client.post(f"/tickets/{t['id']}/comments", json={"message": "Fixed"})
     got = (await client.get(f"/tickets/{t['id']}")).json()
@@ -170,7 +170,7 @@ async def test_attachments(client, base):
     r = await client.post(url, files={"file": ("shot.png", b"\x89PNG....", "image/png")})
     assert r.status_code == 201, r.text
     a = r.json()
-    assert a["name"] == "shot.png" and a["sizeBytes"] == 8 and a["uploadedById"] == "usr_admin"
+    assert a["name"] == "shot.png" and a["sizeBytes"] == 8 and a["uploadedById"] == "usr_superadmin"
     assert a["ticketId"] == t["id"]
 
     dl = await client.get(a["url"].split("/api/v1", 1)[1])

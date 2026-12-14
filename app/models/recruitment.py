@@ -136,7 +136,7 @@ class CandidateDocument(TimestampMixin, Base):
     type: Mapped[str] = mapped_column(String(40), index=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger)
     stored_name: Mapped[str] = mapped_column(String(80))
-    uploaded_by_id: Mapped[str] = mapped_column(String(40))  # may be the auth stub: no FK
+    uploaded_by_id: Mapped[str] = mapped_column(String(40))  # user id (usr_...) or employee id: no FK
 
     @property
     def url(self) -> str:
@@ -151,7 +151,7 @@ class CandidateNote(TimestampMixin, Base):
     candidate_id: Mapped[str] = mapped_column(
         ForeignKey("candidates.id", ondelete="CASCADE"), index=True
     )
-    author_id: Mapped[str] = mapped_column(String(40))  # may be the auth stub: no FK
+    author_id: Mapped[str] = mapped_column(String(40))  # user id (usr_...) or employee id: no FK
     message: Mapped[str] = mapped_column(Text)
 
 

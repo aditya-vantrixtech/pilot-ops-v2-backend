@@ -11,6 +11,7 @@ from app.models.employee import (  # noqa: F401
 )
 from app.models.org import Department, Team  # noqa: F401
 from app.models.skill import Skill  # noqa: F401
+from app.models.user import RefreshToken, Role, User  # noqa: F401
 
 __all__ = ["Base"]
 from app.models.asset import Asset, AssetAssignment  # noqa: E402,F401

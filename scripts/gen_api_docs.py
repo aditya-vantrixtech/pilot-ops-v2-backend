@@ -18,7 +18,10 @@ SCHEMAS = SPEC["components"]["schemas"]
 STD_LIST = {"page", "pageSize", "sort", "search"}
 
 TAGS = [
-    ("meta", "Meta"),
+    ("auth", "Auth"),
+    ("meta", "Meta & permission catalog"),
+    ("users", "Users"),
+    ("roles", "Roles"),
     ("org", "Departments & teams"),
     ("employees", "Employees"),
     ("documents", "Employee documents"),
@@ -31,6 +34,7 @@ TAGS = [
     ("interviews", "Interviews"),
     ("offers", "Offers"),
     ("dashboard", "Dashboards"),
+    ("analytics", "Analytics (client reports)"),
     ("import-export", "Import & export (CSV)"),
     ("files", "Files"),
 ]
