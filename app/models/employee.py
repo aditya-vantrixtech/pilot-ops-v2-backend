@@ -23,7 +23,7 @@ employee_skills = Table(
     "employee_skills",
     Base.metadata,
     Column("employee_id", ForeignKey("employees.id", ondelete="CASCADE"), primary_key=True),
-    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True),
+    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True, index=True),
 )
 
 

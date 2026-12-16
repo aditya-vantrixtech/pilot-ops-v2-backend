@@ -104,6 +104,8 @@ class JobIn(CamelModel):
     experience: str = ""
     location: str = ""
     work_mode: str = ""
+    budget_max: float | None = Field(None, ge=0)  # max annual salary; used by talent matching
+    max_notice_days: int | None = Field(None, ge=0)
     vacancies: int = Field(1, ge=0)
     status: JobStatus = "Open"
     skill_ids: list[str] = []
@@ -128,6 +130,8 @@ class JobOut(BaseOut):
     experience: str
     location: str
     work_mode: str
+    budget_max: float | None
+    max_notice_days: int | None
     vacancies: int
     status: JobStatus
     skill_ids: list[str]
@@ -153,7 +157,9 @@ class TalentMatch(CamelModel):
     experience: float
     matched_skill_ids: list[str]
     matched_skills: list[Ref]
-    match_percentage: int
+    match_percentage: int  # overall weighted score
+    skill_match_percentage: int
+    score_breakdown: dict[str, int]  # per-criterion 0-100, only criteria the job specifies
     profile_url: str
 
 

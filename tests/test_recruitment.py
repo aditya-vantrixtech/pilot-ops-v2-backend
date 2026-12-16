@@ -382,6 +382,112 @@ def test_match_rounding_is_half_up_and_capped_by_required():
     assert match(req, []) == ([], 0)
 
 
+def test_parse_experience():
+    from app.services.matching import parse_experience
+
+    assert parse_experience("3-5 years") == (3, 5)
+    assert parse_experience("5 to 3 yrs") == (3, 5)
+    assert parse_experience("5+ years") == (5, None)
+    assert parse_experience("2 years") == (2, None)
+    assert parse_experience("") == (None, None)
+
+
+def test_skill_index_bitmask_counts_each_required_group_once():
+    from types import SimpleNamespace as S
+
+    from app.services.matching import SkillGroups, SkillIndex
+
+    react = S(id="r", name="React", aliases=["ReactJS"])
+    react_dot = S(id="rd", name="React.js", aliases=[])  # separate record, same normalised token as "ReactJS"
+    js = S(id="j", name="JS", aliases=["JavaScript"])
+    go = S(id="g", name="Go", aliases=[])
+    groups = SkillGroups([react, react_dot, js, go])
+    idx = SkillIndex([react, react_dot, js], groups)  # React and React.js are one requirement
+    assert idx.full == 0b11 and sorted(idx.wanted_skill_ids()) == ["j", "r", "rd"]
+    m = idx.bit_for("rd") | idx.bit_for("j")
+    assert m == idx.full and idx.ratio(m) == 1.0
+    assert [s.id for s in idx.matched(idx.bit_for("rd"))] == ["r", "rd"]
+    assert idx.bit_for("g") == 0 and idx.bit_for("unknown") == 0
+    assert SkillIndex([], groups).ratio(0) == 0.0
+
+
+def test_normalize_keeps_plus_and_hash():
+    from app.services.matching import normalize
+
+    assert normalize("React.js") == normalize("ReactJS") == normalize("react js") == "reactjs"
+    assert len({normalize("C"), normalize("C++"), normalize("C#")}) == 3
+    assert normalize(" .NET ") == "net" and normalize(None) == ""
+
+
+def test_skill_groups_union_find_is_transitive():
+    from types import SimpleNamespace as S
+
+    from app.services.matching import SkillGroups
+
+    a, b, c, d = (S(id="a", name="A", aliases=["x"]), S(id="b", name="B", aliases=["X", "y"]),
+                  S(id="c", name="C", aliases=["Y"]), S(id="d", name="D", aliases=[]))
+    g = SkillGroups([a, b, c, d])
+    assert g.group("a") == g.group("b") == g.group("c") != g.group("d")
+    assert sorted(g.members(g.group("a"))) == ["a", "b", "c"]
+    assert g.group_of_token("y") == g.group("a") and g.group_of_token("nope") is None
+
+
+async def test_matches_use_normalised_aliases_and_skip_non_overlapping(client, make, world):
+    react = world["skills"]["React"]["id"]
+    react_dot = (await client.post("/skills", json={"name": "React.js"})).json()
+    holder = await _candidate(client, world, firstName="Dotted", skillIds=[react_dot["id"]])
+    other = await _candidate(client, world, firstName="Other", skillIds=[world["skills"]["Python"]["id"]])
+    job = await client.post(
+        "/jobs",
+        json={"title": "React only", "clientId": world["client"]["id"], "departmentId": world["dep"]["id"], "skillIds": [react]},
+    )
+    r = (await client.get(f"/jobs/{job.json()['id']}/matches")).json()
+    ids = [x["subjectId"] for x in r["data"]]
+    assert holder["id"] in ids and other["id"] not in ids
+    assert r["meta"]["total"] == len(ids)
+    m = next(x for x in r["data"] if x["subjectId"] == holder["id"])
+    assert m["skillMatchPercentage"] == 100 and [s["name"] for s in m["matchedSkills"]] == ["React"]
+
+
+def test_score_blends_criteria_and_skips_unspecified_ones():
+    from app.services.matching import JobCriteria, Person, score
+
+    skills_only = JobCriteria()
+    assert score(skills_only, 0.5, Person(9, 999, 90, "x")) == (50, {"skills": 50})  # nothing else applies
+
+    c = JobCriteria(exp_min=3, exp_max=5, budget_max=100, max_notice_days=30, places=frozenset({"pune"}))
+    perfect = Person(4, 90, 15, "Pune")
+    assert score(c, 1.0, perfect)[0] == 100
+    over_budget = Person(4, 150, 15, "Pune")  # 50% over budget -> salary 0.5
+    assert score(c, 1.0, over_budget)[1]["salary"] == 50
+    assert score(c, 1.0, over_budget)[0] < 100
+    far = Person(1, 90, 120, "Delhi")  # under-qualified, long notice, wrong city
+    b = score(c, 1.0, far)[1]
+    assert b["experience"] == 33 and b["notice"] == 0 and b["location"] == 0
+    assert score(c, 1.0, Person(None, None, None, None))[1]["experience"] == 50  # unknown -> neutral
+    assert score(JobCriteria(remote=True), 1.0, Person(1, 1, 1, "anywhere"))[1]["location"] == 100
+
+
+async def test_matches_use_experience_salary_notice_and_location(client, make, world):
+    js, react = world["skills"]["JavaScript"]["id"], world["skills"]["React"]["id"]
+    job_id = world["job"]["id"]
+    patched = await client.patch(
+        f"/jobs/{job_id}",
+        json={"experience": "3-5 years", "location": "Pune", "budgetMax": 100, "maxNoticeDays": 30},
+    )
+    assert patched.status_code == 200
+    assert patched.json()["budgetMax"] == 100 and patched.json()["maxNoticeDays"] == 30
+
+    fit = await _candidate(client, world, firstName="Fit", skillIds=[js, react], experience=4, expectedCTC=90, noticePeriod=15, location="Pune")
+    poor = await _candidate(client, world, firstName="Poor", skillIds=[js, react], experience=1, expectedCTC=200, noticePeriod=120, location="Delhi")
+    data = (await client.get(f"/jobs/{job_id}/matches")).json()["data"]
+    m = {x["subjectId"]: x for x in data}
+    assert m[fit["id"]]["matchPercentage"] == 100
+    assert m[poor["id"]]["skillMatchPercentage"] == 100 and m[poor["id"]]["matchPercentage"] < 60
+    assert set(m[fit["id"]]["scoreBreakdown"]) == {"skills", "experience", "salary", "notice", "location"}
+    assert data[0]["subjectId"] == fit["id"]
+
+
 async def test_datetimes_are_utc_iso(client, world):
     cand = await _candidate(client, world)
     soon = (datetime.now(UTC) + timedelta(days=1)).isoformat()

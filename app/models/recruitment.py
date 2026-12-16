@@ -26,14 +26,14 @@ job_skills = Table(
     "job_skills",
     Base.metadata,
     Column("job_id", ForeignKey("jobs.id", ondelete="CASCADE"), primary_key=True),
-    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True),
+    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True, index=True),
 )
 
 candidate_skills = Table(
     "candidate_skills",
     Base.metadata,
     Column("candidate_id", ForeignKey("candidates.id", ondelete="CASCADE"), primary_key=True),
-    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True),
+    Column("skill_id", ForeignKey("skills.id", ondelete="CASCADE"), primary_key=True, index=True),
 )
 
 
@@ -65,6 +65,8 @@ class Job(TimestampMixin, Base):
     experience: Mapped[str] = mapped_column(String(60), default="")
     location: Mapped[str] = mapped_column(String(150), default="")
     work_mode: Mapped[str] = mapped_column(String(40), default="")
+    budget_max: Mapped[float | None] = mapped_column(Numeric(14, 2, asdecimal=False))  # max annual salary
+    max_notice_days: Mapped[int | None] = mapped_column(Integer)
     vacancies: Mapped[int] = mapped_column(Integer, default=1)
     status: Mapped[str] = mapped_column(String(20), default="Open", index=True)
     responsibilities: Mapped[list[str]] = mapped_column(JSON, default=list)

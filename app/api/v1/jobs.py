@@ -1,3 +1,4 @@
+import heapq
 from datetime import date
 
 from fastapi import APIRouter, Query, Response
@@ -8,9 +9,9 @@ from app.api.helpers import apply_patch, get_or_404, validate_refs
 from app.api.v1.candidates import list_candidates_core
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.employee import Employee
+from app.models.employee import Employee, employee_skills
 from app.models.org import Department
-from app.models.recruitment import Candidate, Client, Job, job_load_options
+from app.models.recruitment import Candidate, Client, Job, candidate_skills, job_load_options
 from app.models.skill import Skill
 from app.schemas.common import Page, PageMeta, Ref
 from app.schemas.recruitment import (
@@ -22,7 +23,7 @@ from app.schemas.recruitment import (
     StatusCount,
     TalentMatch,
 )
-from app.services.matching import match
+from app.services.matching import JobCriteria, Person, SkillGroups, SkillIndex, pct, score
 
 router = APIRouter(tags=["jobs"])
 
@@ -182,60 +183,84 @@ def _notice_days(text: str | None) -> int:
 
 @router.get("/jobs/{jobId}/matches", response_model=Page[TalentMatch])
 async def job_matches(jobId: str, db: DB, params: ListQuery, _u: CurrentUserDep):
-    """Employees and external candidates ranked by how many of the job's required skills they have.
+    """Employees and external candidates ranked by an overall fit score for the job.
 
-    Aliases count (a "JS" skill matches someone holding "JavaScript"). Only people matching at
-    least one required skill are returned; a job with no required skills has no matches (0%).
-    Candidates who are Rejected or already Joined are excluded.
+    Skills: names and aliases are normalised ("React.js" == "ReactJS"), skill records sharing a token
+    are merged by union-find, and each required group is one bit (see app.services.matching). The
+    skill link tables are read as posting lists for the job's skills only, so people with no overlap
+    are never loaded. The overall score blends skills (50), experience (20), salary vs the job's
+    budget (15), notice period vs the job's maximum (10) and location (5); criteria the job doesn't
+    specify are skipped and the weights renormalised. Only people matching at least one required
+    skill are returned; a job with no required skills has no matches. Candidates who are Rejected or
+    already Joined are excluded.
     """
-    from sqlalchemy.orm import selectinload
-
     job = await _load(db, jobId)
-    required = list(job.skills)
+    groups = SkillGroups((await db.execute(select(Skill))).scalars())
+    index = SkillIndex(job.skills, groups)
+    criteria = JobCriteria.of(job)
     company = get_settings().company_name
     results: list[TalentMatch] = []
 
-    employees = (
-        await db.execute(
-            select(Employee).options(selectinload(Employee.skills)).where(Employee.status != "inactive")
+    def add(mask: int, person: Person, **fields) -> None:
+        overall, breakdown = score(criteria, index.ratio(mask), person)
+        matched = index.matched(mask)
+        results.append(
+            TalentMatch(
+                job_id=jobId,
+                experience=person.experience or 0,
+                matched_skill_ids=[s.id for s in matched],
+                matched_skills=[Ref(id=s.id, name=s.name) for s in matched],
+                match_percentage=overall,
+                skill_match_percentage=pct(index.ratio(mask)),
+                score_breakdown=breakdown,
+                id=f"{jobId}:{fields['subject_id']}",
+                **fields,
+            )
         )
-    ).scalars()
-    for e in employees:
-        matched, pct = match(required, e.skills)
-        if pct:
-            results.append(
-                TalentMatch(
-                    id=f"{jobId}:{e.id}",
-                    job_id=jobId,
+
+    async def postings(link, person_col, model, *where) -> dict[str, int]:
+        """person id -> skill bitmask, read only from the posting lists of the wanted skills."""
+        rows = await db.execute(
+            select(person_col, link.c.skill_id)
+            .join(model, model.id == person_col)
+            .where(link.c.skill_id.in_(wanted), *where)
+        )
+        masks: dict[str, int] = {}
+        for pid, sid in rows.all():
+            masks[pid] = masks.get(pid, 0) | index.bit_for(sid)
+        return masks
+
+    if wanted := index.wanted_skill_ids():
+        emp_masks = await postings(
+            employee_skills, employee_skills.c.employee_id, Employee, Employee.status != "inactive"
+        )
+        if emp_masks:
+            for e in (await db.execute(select(Employee).where(Employee.id.in_(emp_masks)))).scalars():
+                notice = _notice_days(e.notice_period) if e.notice_period else None
+                add(
+                    emp_masks[e.id],
+                    Person(e.experience, e.current_salary, notice, e.location or e.city),
                     subject_id=e.id,
                     type="Employee",
                     name=e.name,
                     current_company=company,
-                    notice_period=_notice_days(e.notice_period),
+                    notice_period=notice or 0,
                     current_salary=e.current_salary or 0,
                     expected_salary=e.current_salary or 0,
-                    experience=e.experience or 0,
-                    matched_skill_ids=[s.id for s in matched],
-                    matched_skills=[Ref(id=s.id, name=s.name) for s in matched],
-                    match_percentage=pct,
                     profile_url=f"/employees/{e.id}",
                 )
-            )
 
-    candidates = (
-        await db.execute(
-            select(Candidate)
-            .options(selectinload(Candidate.skills))
-            .where(Candidate.status.notin_(["Rejected", "Joined"]))
+        cand_masks = await postings(
+            candidate_skills,
+            candidate_skills.c.candidate_id,
+            Candidate,
+            Candidate.status.notin_(["Rejected", "Joined"]),
         )
-    ).scalars()
-    for c in candidates:
-        matched, pct = match(required, c.skills)
-        if pct:
-            results.append(
-                TalentMatch(
-                    id=f"{jobId}:{c.id}",
-                    job_id=jobId,
+        if cand_masks:
+            for c in (await db.execute(select(Candidate).where(Candidate.id.in_(cand_masks)))).scalars():
+                add(
+                    cand_masks[c.id],
+                    Person(c.experience, c.expected_ctc, c.notice_period, c.location),
                     subject_id=c.id,
                     type="External Candidate",
                     name=c.name,
@@ -243,17 +268,17 @@ async def job_matches(jobId: str, db: DB, params: ListQuery, _u: CurrentUserDep)
                     notice_period=c.notice_period,
                     current_salary=c.current_ctc,
                     expected_salary=c.expected_ctc,
-                    experience=c.experience,
-                    matched_skill_ids=[s.id for s in matched],
-                    matched_skills=[Ref(id=s.id, name=s.name) for s in matched],
-                    match_percentage=pct,
                     profile_url=f"/recruitment/candidates/{c.id}",
                 )
-            )
 
-    results.sort(key=lambda m: (-m.match_percentage, m.name.lower(), m.subject_id))
+    # Only the requested window is ordered: a heap-based top-k is O(n log k) vs sorting everything.
     start = (params.page - 1) * params.page_size
+    window = heapq.nsmallest(
+        start + params.page_size,
+        results,
+        key=lambda m: (-m.match_percentage, -m.skill_match_percentage, m.name.lower(), m.subject_id),
+    )
     return Page(
-        data=results[start : start + params.page_size],
+        data=window[start:],
         meta=PageMeta(page=params.page, page_size=params.page_size, total=len(results)),
     )
