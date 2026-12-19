@@ -91,6 +91,30 @@ alembic/versions/      migrations (one per phase)
 - Reference data seeded by migrations: SLA hours per priority (`sla_policies`: High 4h, Medium 8h,
   Low 24h). Edit the table to change them. No demo data is loaded.
 
+- **Holiday calendar** (`app/api/v1/holidays.py`): one calendar per financial year (1 Apr - 31 Mar,
+  identified by its start year), holidays embedded in `GET /holiday-calendars`. Reads need only a login
+  (drafts are listed only to `holidays:update`); writes need `holidays:create|update|delete`, declared per
+  route because this module has no `view`/`edit`. Copying a calendar moves 29 Feb to 28 Feb in non-leap years
+  (1 Mar if 28 Feb is taken). Migration `f3b8c6d2a419` also adds the three keys to any role named
+  "HR Manager" / "HR".
+
+- **Appraisals, phase 1-2** (`app/api/v1/appraisal_cycles.py`, `goals.py`): HR manages cycles
+  (`draft -> open -> closed -> released`; launch snapshots one appraisal per eligible employee with their
+  manager and department) under `appraisals:view|create|edit|delete`. Goals/KPIs are scoped by relationship:
+  an employee sees their own, a manager their direct reports' (`employees.manager_id`), HR everything;
+  anything else is 404. Self-created goals start `proposed` and need a manager/HR approval (never your own).
+  `CurrentUser.employee_id` (from `users.employee_id`) is internal and not part of `/me`. Migration
+  `a4d9e1c7b520` also adds the four keys to any role named "HR Manager" / "HR".
+- **Appraisals, phase 3-5** (`app/api/v1/appraisals.py`, `app/services/ratings.py`): launch snapshots the
+  employee's approved goals in the cycle as scoreable items (a general "Overall performance" item if none).
+  Flow: employee `PUT .../self` + `POST .../self/submit` (before `selfDue`), manager `PUT .../manager` +
+  `POST .../manager/submit` (before `managerDue`; HR may act on their behalf or waive the self-assessment),
+  HR `POST .../finalize`; `POST .../reopen` steps back one stage. Overall rating = weighted average of the
+  manager's 1-5 scores, rounded half-up to one decimal (equal weights if all are 0), or the manager's
+  `overrideRating` (reason required); label follows the rounded rating. Employees see the manager's scores
+  and the rating only for a *finalized* appraisal in a *released* cycle. `POST /appraisal-cycles/{id}/release`
+  needs every appraisal finalized unless `force=true`. Responses carry `actions` (what the caller may do).
+
 ## Frontend changes this contract implies (spec section 8)
 
 - Employees use `birthday` (not `dateOfBirth`).

@@ -1,10 +1,24 @@
-from datetime import datetime
-from typing import Generic, TypeVar
+import re
+from datetime import date, datetime
+from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 T = TypeVar("T")
+_ISO_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def iso_date_only(v: Any) -> Any:
+    """`mode="before"` validator: accept only `YYYY-MM-DD` strings (or date objects).
+
+    Plain `date` fields would also take timestamps and datetimes.
+    """
+    if v is None or isinstance(v, date):
+        return v
+    if isinstance(v, str) and _ISO_DATE.match(v):
+        return v
+    raise ValueError("must be a date in YYYY-MM-DD format")
 
 
 class CamelModel(BaseModel):
@@ -49,6 +63,8 @@ class CurrentUser(CamelModel):
     must_change_password: bool
     # Internal (never serialized): used for Super Admin checks.
     role_id: str = Field(default="", exclude=True)
+    # Internal: the employee record linked to this user (self / "my reports" scoping).
+    employee_id: str | None = Field(default=None, exclude=True)
 
 
 def partial(model: type[BaseModel], name: str | None = None) -> type[CamelModel]:

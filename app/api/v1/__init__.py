@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends
 from app.api.deps import require_module
 from app.api.v1 import (
     analytics,
+    appraisal_cycles,
+    appraisals,
     assets,
     auth,
     candidates,
@@ -12,6 +14,8 @@ from app.api.v1 import (
     documents,
     employees,
     files,
+    goals,
+    holidays,
     interviews,
     jobs,
     meta,
@@ -40,6 +44,12 @@ api_router.include_router(users.router)
 # before the resource routers: /employees/export must win over /employees/{employeeId}
 # (data_transfer declares export/import permissions per route)
 api_router.include_router(data_transfer.router)
+# Holiday calendar: GET open to any authenticated user, writes declare holidays:create|update|delete
+api_router.include_router(holidays.router)
+# Appraisals: cycles are HR-only (per-route appraisals:*); goals are scoped self / manager / HR
+api_router.include_router(appraisal_cycles.router)
+api_router.include_router(appraisals.router)
+api_router.include_router(goals.router)
 api_router.include_router(org.router, dependencies=_guard("organization"))
 api_router.include_router(employees.router, dependencies=_guard("employees"))
 api_router.include_router(documents.router, dependencies=_guard("documents"))

@@ -1,3 +1,9 @@
+from app.models.appraisal import (  # noqa: F401
+    Appraisal,
+    AppraisalCycle,
+    Goal,
+    GoalUpdate,
+)
 from app.models.base import Base
 from app.models.employee import (  # noqa: F401
     EmergencyContact,
@@ -9,6 +15,7 @@ from app.models.employee import (  # noqa: F401
     OnboardingTask,
     Probation,
 )
+from app.models.holiday import Holiday, HolidayCalendar  # noqa: F401
 from app.models.org import Department, Team  # noqa: F401
 from app.models.skill import Skill  # noqa: F401
 from app.models.user import RefreshToken, Role, User  # noqa: F401

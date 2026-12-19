@@ -173,7 +173,8 @@ async def seed(api: Api) -> dict[str, int]:
             "HR Manager", "People operations and recruitment oversight",
             mod("employees", "view", "create", "edit", "delete", "export") + mod("documents", "view", "create", "edit", "delete")
             + mod("organization", "view", "create", "edit", "delete") + mod("recruitment", "view", "create", "edit", "delete", "export")
-            + mod("analytics", "view") + mod("users", "view") + mod("assets", "view") + mod("helpdesk", "view", "create")),
+            + mod("analytics", "view") + mod("users", "view") + mod("assets", "view") + mod("helpdesk", "view", "create")
+            + mod("holidays", "create", "update", "delete") + mod("appraisals", "view", "create", "edit", "delete")),
         "Recruiter": await role(
             "Recruiter", "Manages jobs, candidates, interviews and offers",
             mod("recruitment", "view", "create", "edit", "export") + mod("employees", "view") + mod("organization", "view")

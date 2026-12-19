@@ -1,12 +1,29 @@
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import AppError
 from app.models.employee import Employee
 from app.models.user import User
 from app.schemas.common import Ref
+
+
+def field_error(field: str, message: str) -> AppError:
+    """422 `validation_error` pointing at one request field (camelCase)."""
+    return AppError(422, "Validation failed", code="validation_error", fields={field: message})
+
+
+async def commit_unique(db: AsyncSession, constraint: str, field: str, message: str) -> None:
+    """Commit; a lost race on unique constraint `constraint` becomes the same 422 as the pre-check."""
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        if constraint in str(exc.orig):
+            raise field_error(field, message) from exc
+        raise
 
 
 async def validate_refs(db: AsyncSession, checks: list[tuple[str, Any, Any]]) -> None:

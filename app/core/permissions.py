@@ -10,12 +10,21 @@ MODULES: list[str] = [
     "analytics",
     "users",
     "roles",
+    "holidays",
+    "appraisals",
 ]
 BASE_ACTIONS = ["view", "create", "edit", "delete"]
 EXPORTABLE = {"employees", "assets", "recruitment"}
+# Modules with their own action set. `holidays` has no `view`: reading the calendar is open to any
+# authenticated user (employees look at it), only writes are gated. Its write action is `update`
+# (not `edit`), and its routes declare `require_permission(...)` themselves because
+# METHOD_ACTION maps PATCH to `edit`.
+CUSTOM_ACTIONS: dict[str, list[str]] = {"holidays": ["create", "update", "delete"]}
 
 
 def actions_for(module: str) -> list[str]:
+    if module in CUSTOM_ACTIONS:
+        return CUSTOM_ACTIONS[module]
     return BASE_ACTIONS + (["export"] if module in EXPORTABLE else [])
 
 

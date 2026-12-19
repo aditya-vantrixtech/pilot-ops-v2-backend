@@ -30,6 +30,7 @@ def _principal(user: User) -> CurrentUser:
         permissions=[p for p in user.role.effective_permissions if p in ALL_PERMISSION_SET],
         must_change_password=user.must_change_password,
         role_id=user.role_id,
+        employee_id=user.employee_id,
     )
 
 

@@ -5,6 +5,7 @@ os.environ["DATABASE_URL"] = "postgresql+asyncpg://postgres:postgres@localhost:5
 os.environ["UPLOAD_DIR"] = "uploads_test"
 
 import shutil  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
 
 import httpx  # noqa: E402
 import pytest  # noqa: E402
@@ -136,3 +137,52 @@ def make(client):
             return r.json()
 
     return Factory()
+
+
+# ---- people with relationships (appraisal / goal tests) ----------------------------------
+WORLD_PW = "Passw0rd!x"
+_WORLD_GOAL = {"kind": "goal", "title": "Ship the thing"}
+
+
+@pytest_asyncio.fixture
+async def world(client, anon, login, make):
+    dep = await make.department("Eng")
+    team = await make.team(dep["id"], "Platform")
+
+    async def person(username, perms=(), manager=None):
+        kw = {"managerId": manager.emp["id"]} if manager else {}
+        emp = await make.employee(dep, team, **kw)
+        role = await client.post("/roles", json={"name": f"R-{username}", "permissions": list(perms)})
+        assert role.status_code == 201, role.text
+        r = await client.post("/users", json={
+            "username": username, "name": username.title(), "roleId": role.json()["id"],
+            "password": WORLD_PW, "employeeId": emp["id"], "mustChangePassword": False})
+        assert r.status_code == 201, r.text
+        return SimpleNamespace(emp=emp, id=emp["id"], h=await login(username, WORLD_PW))
+
+    w = SimpleNamespace()
+    w.alice = await person("alice")
+    w.bob = await person("bob", manager=w.alice)
+    w.carol = await person("carol")  # unrelated
+    w.hr = await person("hrbp", ["appraisals:view", "appraisals:create", "appraisals:edit", "appraisals:delete"])
+    w.viewer = await person("viewer", ["appraisals:view"])  # HR read-only
+    w.client = anon
+
+    async def call(who, method, path, **kw):
+        return await getattr(anon, method)(path, headers=who.h, **kw)
+
+    w.call = call
+
+    async def goal(who, employee=None, **kw):
+        body = {**_WORLD_GOAL, **kw}
+        if employee is not None:
+            body["employeeId"] = employee.id
+        r = await call(who, "post", "/goals", json=body)
+        assert r.status_code == 201, r.text
+        return r.json()
+
+    w.goal = goal
+    w.admin = client
+    return w
+
+
