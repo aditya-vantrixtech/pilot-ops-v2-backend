@@ -63,8 +63,8 @@ class CurrentUser(CamelModel):
     must_change_password: bool
     # Internal (never serialized): used for Super Admin checks.
     role_id: str = Field(default="", exclude=True)
-    # Internal: the employee record linked to this user (self / "my reports" scoping).
-    employee_id: str | None = Field(default=None, exclude=True)
+    # The employee record linked to this user (null for accounts such as the Super Admin).
+    employee_id: str | None = None
 
 
 def partial(model: type[BaseModel], name: str | None = None) -> type[CamelModel]:

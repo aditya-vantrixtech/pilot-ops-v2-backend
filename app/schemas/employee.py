@@ -1,6 +1,8 @@
 from datetime import date
 from typing import Literal
 
+from pydantic import Field, field_validator
+
 from app.schemas.common import BaseOut, CamelModel, Ref, partial
 
 EmployeeStatus = Literal["active", "onboarding", "offboarding", "probation", "inactive"]
@@ -219,6 +221,25 @@ class EmployeeDocumentOut(BaseOut):
     url: str
     uploaded_by_id: str
     uploaded_by: Ref
+    shared_with_employee: bool
+
+
+class DocumentPatch(CamelModel):
+    """Only fields that are sent change; none can be null."""
+
+    name: str | None = Field(None, min_length=1, max_length=255)
+    type: str | None = Field(None, min_length=1, max_length=80)
+    shared_with_employee: bool | None = None
+
+    @field_validator("name", "type")
+    @classmethod
+    def _not_blank(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        v = v.strip()
+        if not v:
+            raise ValueError("must not be blank")
+        return v
 
 
 class DocEmployee(CamelModel):

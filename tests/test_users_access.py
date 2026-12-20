@@ -54,7 +54,8 @@ async def test_seed_creates_super_admin_and_is_idempotent(engine):
             await seed_auth(db)
     async with maker() as db:
         assert (await db.execute(select(func.count()).select_from(User))).scalar_one() == 1
-        assert (await db.execute(select(func.count()).select_from(Role))).scalar_one() == 1
+        # Super Admin + the seeded system "Employee" role, never duplicated by re-seeding
+        assert (await db.execute(select(func.count()).select_from(Role))).scalar_one() == 2
         u = (await db.execute(select(User))).unique().scalar_one()
         assert u.password_hash == "custom-hash-set-by-admin" != old_hash  # never overwritten
         role = await db.get(Role, SUPER_ADMIN_ROLE_ID)
@@ -107,7 +108,8 @@ async def test_login_success_shape_and_last_login(anon, client):
     b = r.json()
     assert set(b) == {"accessToken", "tokenType", "expiresIn", "csrfToken", "user"}
     assert b["tokenType"] == "bearer" and b["expiresIn"] == 900
-    assert set(b["user"]) == {"id", "username", "name", "role", "permissions", "mustChangePassword"}
+    assert set(b["user"]) == {"id", "username", "name", "role", "permissions", "mustChangePassword",
+                              "employeeId"}
     assert b["user"]["role"] == "Super Admin" and b["user"]["permissions"] == ALL_PERMISSIONS
     assert "passwordHash" not in r.text and "password_hash" not in r.text
     users = (await client.get("/users")).json()["data"]
@@ -415,10 +417,10 @@ async def test_role_list_search_pagination_and_user_count(client):
     assert set(body) == {"data", "meta"} and body["meta"] == {"total": 2, "page": 1, "pageSize": 20}
     assert [x["name"] for x in body["data"]] == ["Alpha", "Alphabet"]
     r = await client.get("/roles", params={"pageSize": 2, "page": 2, "sort": "name"})
-    assert r.json()["meta"] == {"total": 4, "page": 2, "pageSize": 2}
+    assert r.json()["meta"] == {"total": 5, "page": 2, "pageSize": 2}  # + Super Admin, Employee
     assert len(r.json()["data"]) == 2
     assert (await client.get("/roles", params={"pageSize": 201})).status_code == 422
-    sa = next(x for x in (await client.get("/roles")).json()["data"] if x["isSystem"])
+    sa = next(x for x in (await client.get("/roles")).json()["data"] if x["id"] == SUPER_ADMIN_ROLE_ID)
     assert sa["userCount"] == 1
 
 

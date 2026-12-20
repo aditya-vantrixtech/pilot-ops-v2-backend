@@ -4,12 +4,13 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import joinedload
 
 from app.api.deps import DB, CurrentUserDep
-from app.api.helpers import actor_refs
+from app.api.helpers import actor_refs, apply_patch
 from app.core.errors import not_found
 from app.models.employee import Employee, EmployeeDocument
 from app.schemas.common import Ref
 from app.schemas.employee import (
     DocEmployee,
+    DocumentPatch,
     DocumentsMeta,
     DocumentsResponse,
     EmployeeDocumentGroup,
@@ -39,6 +40,7 @@ async def _doc_outs(
             url=d.url,
             uploaded_by_id=d.uploaded_by_id,
             uploaded_by=actors[d.uploaded_by_id],
+            shared_with_employee=d.shared_with_employee,
         )
         for d in docs
     ]
@@ -73,7 +75,9 @@ async def upload_document(
     file: UploadFile = File(...),
     type: str = Form(...),
     name: str | None = Form(None),
+    shared_with_employee: bool = Form(False, alias="sharedWithEmployee"),
 ):
+    """`sharedWithEmployee` (default false) makes it visible to the employee in their portal."""
     emp = await _employee(db, employeeId)
     stored, size = await save_upload(file)
     doc = EmployeeDocument(
@@ -83,6 +87,7 @@ async def upload_document(
         size_bytes=size,
         stored_name=stored,
         uploaded_by_id=user.id,
+        shared_with_employee=shared_with_employee,
     )
     db.add(doc)
     try:
@@ -117,6 +122,21 @@ async def download_document(employeeId: str, docId: str, db: DB, _u: CurrentUser
     if p is None:
         raise not_found("File")
     return FileResponse(p, filename=doc.name)
+
+
+@router.patch(
+    "/employees/{employeeId}/documents/{docId}", response_model=EmployeeDocumentOut
+)
+async def update_document(
+    employeeId: str, docId: str, body: DocumentPatch, db: DB, _u: CurrentUserDep
+):
+    """Rename, retype, or share / unshare with the employee (`sharedWithEmployee`)."""
+    emp = await _employee(db, employeeId)
+    doc = await _get_doc(db, employeeId, docId)
+    apply_patch(doc, body.model_dump(exclude_unset=True))
+    await db.commit()
+    doc = await _get_doc(db, employeeId, docId, populate=True)
+    return (await _doc_outs(db, [doc], {emp.id: emp}))[0]
 
 
 @router.delete("/employees/{employeeId}/documents/{docId}", status_code=204)

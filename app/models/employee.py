@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Table,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, joinedload, mapped_column, relationship, selectinload
 
@@ -211,6 +212,10 @@ class EmployeeDocument(TimestampMixin, Base):
     stored_name: Mapped[str] = mapped_column(String(80))
     # Uploader is the authenticated user, which may not be an employee row: no FK.
     uploaded_by_id: Mapped[str] = mapped_column(String(40))
+    # HR decides what the employee may see in the portal (their own uploads are always visible).
+    shared_with_employee: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
 
     @property
     def url(self) -> str:

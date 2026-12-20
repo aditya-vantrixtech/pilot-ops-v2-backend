@@ -209,7 +209,8 @@ async def supply_demand(
                 Client.id, Client.name, Job.id, Job.title, Job.status, Job.vacancies,
                 submitted, selected, joined, gap,
             )
-            .order_by(*order, Job.id)
+            # ties: client then requirement name (predictable), then id (total order across pages)
+            .order_by(*order, sortable["clientName"].asc(), sortable["requirementName"].asc(), Job.id)
             .limit(params.page_size)
             .offset((params.page - 1) * params.page_size)
         )

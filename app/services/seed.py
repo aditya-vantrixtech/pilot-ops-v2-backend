@@ -7,7 +7,14 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.permissions import ALL_PERMISSIONS, SUPER_ADMIN_ROLE_ID, SUPER_ADMIN_ROLE_NAME
+from app.core.permissions import (
+    ALL_PERMISSIONS,
+    EMPLOYEE_ROLE_FALLBACK_NAME,
+    EMPLOYEE_ROLE_ID,
+    EMPLOYEE_ROLE_NAME,
+    SUPER_ADMIN_ROLE_ID,
+    SUPER_ADMIN_ROLE_NAME,
+)
 from app.core.security import hash_password
 from app.models.user import Role, User
 
@@ -42,6 +49,20 @@ async def seed_auth(db: AsyncSession) -> None:
     else:  # keep the stored snapshot current; resolution is always dynamic anyway
         role.is_system = True
         role.permissions = list(ALL_PERMISSIONS)
+    # Created once, never modified afterwards (it is a protected system role).
+    if await db.get(Role, EMPLOYEE_ROLE_ID) is None:
+        name_taken = (
+            await db.execute(select(Role.id).where(func.lower(Role.name) == EMPLOYEE_ROLE_NAME.lower()))
+        ).first()
+        db.add(
+            Role(
+                id=EMPLOYEE_ROLE_ID,
+                name=EMPLOYEE_ROLE_FALLBACK_NAME if name_taken else EMPLOYEE_ROLE_NAME,
+                description="Self-service only: own profile, tickets, goals and appraisals",
+                permissions=[],
+                is_system=True,
+            )
+        )
     try:
         await db.flush()
     except IntegrityError:  # another worker seeded concurrently

@@ -41,6 +41,12 @@ python scripts/seed_demo.py     # development only; safe to re-run (does nothing
 Loads 3 departments, 4 teams, 8 employees, 10 skills, 4 roles with 5 users, 8 assets, 6 tickets,
 2 clients, 4 jobs, 5 candidates, 4 interviews and 1 offer. Demo logins (password `Demo@1234`):
 `hr.manager`, `recruiter`, `it.support`, `engineer`, `viewer` (the last two are read-only).
+It also loads the newer features, each part skipped when already present (so it works on a database
+seeded earlier): a published holiday calendar for the current financial year plus a draft copy for the
+next, a released half-yearly appraisal cycle and an open quarterly one (with goals and appraisals in
+every stage), and employee self-service data: the employee Aditya H (login `aditya.h`,
+`aditya.h@candentech.com`, role Employee) with shared and unshared documents, tickets and an emergency
+contact, plus a login for every other employee (random one-time passwords, not printed).
 The script refuses to run unless `ENV=development` and never deletes data.
 
 ## Layout
@@ -114,6 +120,19 @@ alembic/versions/      migrations (one per phase)
   `overrideRating` (reason required); label follows the rounded rating. Employees see the manager's scores
   and the rating only for a *finalized* appraisal in a *released* cycle. `POST /appraisal-cycles/{id}/release`
   needs every appraisal finalized unless `force=true`. Responses carry `actions` (what the caller may do).
+
+- **Employee self-service portal** (`app/api/v1/me.py`, `directory.py`): `/me/profile`, `/me/emergency-contacts`,
+  `/me/documents`, `/me/tickets`, `/me/summary`, plus `/directory` and `/celebrations` for every logged-in user.
+  No module permission is involved: every query is filtered by the caller's linked employee
+  (`/me` returns `employeeId`), and other people's records are 404. The seeded system role "Employee"
+  (`role_employee`, no permissions) is for ordinary staff. The self-service profile never contains salary,
+  probation, on/offboarding or permission data and only lets contact details change. HR decides which documents
+  an employee sees with `sharedWithEmployee` (`PATCH /employees/{id}/documents/{docId}`; default false);
+  employees can add ID/address proof and certificates themselves. `POST /users/provision` (`users:create`)
+  bulk-creates logins for employees without one: one-time passwords are returned once (JSON or `?format=csv`,
+  `Cache-Control: no-store`) and must be changed at first login. Migration `c6f3a9b4d752`.
+  Known gap, not part of this work: `/files/{name}` serves any stored file to holders of `documents`,
+  `recruitment` or `helpdesk` permissions without checking ownership.
 
 ## Frontend changes this contract implies (spec section 8)
 

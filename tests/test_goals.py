@@ -329,7 +329,7 @@ async def test_deleting_a_draft_cycle_keeps_and_unlinks_its_goals(world):
 # ---- principal / catalog --------------------------------------------------------------
 async def test_me_does_not_leak_the_internal_employee_id(world, login):
     r = await world.call(world.bob, "get", "/me")
-    assert set(r.json()) == {"id", "username", "name", "role", "permissions", "mustChangePassword"}
+    assert set(r.json()) == {"id", "username", "name", "role", "permissions", "mustChangePassword", "employeeId"}
 
 
 async def test_appraisals_module_in_permission_catalog(client):

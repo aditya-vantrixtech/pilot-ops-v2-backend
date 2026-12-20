@@ -77,6 +77,16 @@ async def get_current_user(user: AuthenticatedUserDep) -> CurrentUser:
 CurrentUserDep = Annotated[CurrentUser, Depends(get_current_user)]
 
 
+async def require_employee(user: CurrentUserDep) -> CurrentUser:
+    """Self-service guard: the caller's account must be linked to an employee record."""
+    if user.employee_id is None:
+        raise AppError(403, "Your account is not linked to an employee", code="forbidden")
+    return user
+
+
+SelfDep = Annotated[CurrentUser, Depends(require_employee)]
+
+
 def _forbidden(missing: str) -> AppError:
     return AppError(403, f"Missing permission: {missing}", code="forbidden")
 

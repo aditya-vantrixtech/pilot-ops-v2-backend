@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, File, Query, Response, UploadFile
@@ -50,18 +51,24 @@ def _comment_out(c: TicketComment, actors: dict[str, Ref]) -> CommentOut:
     )
 
 
-def _attachment_out(a: TicketAttachment) -> AttachmentOut:
+AttachmentUrl = Callable[[TicketAttachment], str]
+
+
+def _attachment_out(a: TicketAttachment, url_for: AttachmentUrl | None = None) -> AttachmentOut:
+    """`url_for` lets self-service responses point at their own (ownership-checked) download route."""
     return AttachmentOut(
         id=a.id,
         ticket_id=a.ticket_id,
         name=a.name,
-        url=a.url,
+        url=url_for(a) if url_for else a.url,
         size_bytes=a.size_bytes,
         uploaded_by_id=a.uploaded_by_id,
     )
 
 
-async def _outs(db, tickets: list[Ticket]) -> list[TicketOut]:
+async def _outs(
+    db, tickets: list[Ticket], url_for: AttachmentUrl | None = None
+) -> list[TicketOut]:
     actors = await actor_refs(db, {c.author_id for t in tickets for c in t.comments})
     now = datetime.now(UTC)
     return [
@@ -84,7 +91,7 @@ async def _outs(db, tickets: list[Ticket]) -> list[TicketOut]:
             sla_status=sla_status(t.status, t.due_at, now),
             satisfaction=t.satisfaction,
             comments=[_comment_out(c, actors) for c in t.comments],
-            attachments=[_attachment_out(a) for a in t.attachments],
+            attachments=[_attachment_out(a, url_for) for a in t.attachments],
         )
         for t in tickets
     ]
@@ -96,8 +103,8 @@ async def _ticket(db, ticket_id: str, populate: bool = False) -> Ticket:
     )
 
 
-async def _ticket_out(db, ticket_id: str) -> TicketOut:
-    return (await _outs(db, [await _ticket(db, ticket_id, populate=True)]))[0]
+async def _ticket_out(db, ticket_id: str, url_for: AttachmentUrl | None = None) -> TicketOut:
+    return (await _outs(db, [await _ticket(db, ticket_id, populate=True)], url_for))[0]
 
 
 async def _touch(db, ticket_id: str) -> None:
@@ -115,6 +122,7 @@ async def list_tickets_core(
     sla: str | None = None,
     assignee_id: str | None = None,
     employee_id: str | None = None,
+    url_for: AttachmentUrl | None = None,
 ) -> Page[TicketOut]:
     """`slaStatus` is one of "Within SLA", "Breached", "Completed". `employeeId` filters by requester."""
     stmt = select(Ticket).options(*ticket_load_options())
@@ -135,7 +143,7 @@ async def list_tickets_core(
     rows, meta = await paginate(
         db, stmt, Ticket, params, [Ticket.id, Ticket.subject, Ticket.description]
     )
-    return Page(data=await _outs(db, rows), meta=meta)
+    return Page(data=await _outs(db, rows, url_for), meta=meta)
 
 
 @router.get("/tickets", response_model=Page[TicketOut])
@@ -173,6 +181,20 @@ async def tickets_summary(db: DB, _u: CurrentUserDep):
     )
 
 
+async def new_ticket(db, data: dict) -> Ticket:
+    """Add an Open ticket (id TKT-####, dueAt from the SLA policy). The caller validates refs and commits."""
+    number = await db.scalar(select(ticket_number_seq.next_value()))
+    ticket = Ticket(
+        id=f"TKT-{number}",
+        **data,
+        status="Open",
+        due_at=datetime.now(UTC) + timedelta(hours=await sla_hours(db, data["priority"])),
+    )
+    db.add(ticket)
+    await db.flush()
+    return ticket
+
+
 @router.post("/tickets", response_model=TicketOut, status_code=201)
 async def create_ticket(body: TicketIn, db: DB, _u: CurrentUserDep):
     """Server sets id (TKT-####), status Open, dueAt (SLA policy by priority) and slaStatus."""
@@ -184,16 +206,7 @@ async def create_ticket(body: TicketIn, db: DB, _u: CurrentUserDep):
             ("departmentId", Department, body.department_id),
         ],
     )
-    number = await db.scalar(select(ticket_number_seq.next_value()))
-    now = datetime.now(UTC)
-    ticket = Ticket(
-        id=f"TKT-{number}",
-        **body.model_dump(),
-        status="Open",
-        due_at=now + timedelta(hours=await sla_hours(db, body.priority)),
-    )
-    db.add(ticket)
-    await db.flush()
+    ticket = await new_ticket(db, body.model_dump())
     await db.commit()
     return await _ticket_out(db, ticket.id)
 

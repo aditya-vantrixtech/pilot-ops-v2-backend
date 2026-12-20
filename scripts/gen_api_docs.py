@@ -26,6 +26,8 @@ TAGS = [
     ("holidays", "Holiday calendar"),
     ("appraisals", "Appraisals (cycles, self-assessment, evaluation, rating)"),
     ("goals", "Goals & KPIs"),
+    ("me", "Employee self-service (/me)"),
+    ("portal", "Directory & celebrations"),
     ("employees", "Employees"),
     ("documents", "Employee documents"),
     ("assets", "Assets"),

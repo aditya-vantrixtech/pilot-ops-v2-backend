@@ -11,6 +11,7 @@ from app.api.v1 import (
     clients,
     dashboard,
     data_transfer,
+    directory,
     documents,
     employees,
     files,
@@ -18,6 +19,7 @@ from app.api.v1 import (
     holidays,
     interviews,
     jobs,
+    me,
     meta,
     offers,
     org,
@@ -49,6 +51,9 @@ api_router.include_router(holidays.router)
 # Appraisals: cycles are HR-only (per-route appraisals:*); goals are scoped self / manager / HR
 api_router.include_router(appraisal_cycles.router)
 api_router.include_router(appraisals.router)
+# Employee self-service (`/me/...`): no module permission, every query is scoped to the caller's employee
+api_router.include_router(me.router)
+api_router.include_router(directory.router)  # directory + celebrations: any logged-in user
 api_router.include_router(goals.router)
 api_router.include_router(org.router, dependencies=_guard("organization"))
 api_router.include_router(employees.router, dependencies=_guard("employees"))

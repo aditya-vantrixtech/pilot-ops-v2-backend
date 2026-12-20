@@ -46,3 +46,10 @@ METHOD_ACTION = {
 
 SUPER_ADMIN_ROLE_ID = "role_super_admin"
 SUPER_ADMIN_ROLE_NAME = "Super Admin"
+
+# Seeded system role for ordinary employees. It holds no permission keys: self-service routes
+# (`/me/...`) check ownership, not permissions.
+EMPLOYEE_ROLE_ID = "role_employee"
+EMPLOYEE_ROLE_NAME = "Employee"
+# used when an admin already created a role called "Employee" (role names are unique)
+EMPLOYEE_ROLE_FALLBACK_NAME = "Employee (self-service)"

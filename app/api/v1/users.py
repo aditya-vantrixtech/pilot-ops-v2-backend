@@ -1,19 +1,34 @@
+import asyncio
+import re
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import DB, ListQuery, paginate, require_permission
-from app.api.helpers import get_or_404, validate_refs
+from app.api.helpers import field_error, get_or_404, validate_refs
 from app.core.audit import audit
 from app.core.errors import AppError
-from app.core.permissions import SUPER_ADMIN_ROLE_ID
+from app.core.permissions import EMPLOYEE_ROLE_ID, SUPER_ADMIN_ROLE_ID
 from app.core.security import hash_password
 from app.core.session import revoke_user_sessions
 from app.models.employee import Employee
 from app.models.user import Role, User
 from app.schemas.common import CurrentUser, Page
+from app.schemas.portal import (
+    ProvisionedUser,
+    ProvisionIn,
+    ProvisionOut,
+    ProvisionSkipped,
+)
 from app.schemas.user import ResetPasswordIn, UserIn, UserOut, UserPatch
+from app.services.csv_io import csv_response
+from app.services.provisioning import (
+    MAX_PER_CALL,
+    generate_password,
+    pick_username,
+)
 
 router = APIRouter(tags=["users"])
 _SORT = {"username", "name", "email", "status", "roleId", "lastLoginAt", "createdAt", "updatedAt"}
@@ -199,3 +214,116 @@ async def reset_password(
     await db.commit()
     audit("password_reset", actor=actor.id, user=user.id, username=user.username)
     return Response(status_code=204)
+
+
+# ---- bulk provisioning ----------------------------------------------------------------------
+PROVISION_STATUSES = ("active", "probation", "onboarding")
+_EMAIL_OK = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+@router.post("/users/provision", response_model=ProvisionOut)
+async def provision_users(
+    body: ProvisionIn,
+    db: DB,
+    response: Response,
+    actor=Depends(require_permission("users:create")),
+    format: str = Query("json", pattern="^(json|csv)$"),
+):
+    """Create a login for every employee who has none (status active / probation / onboarding).
+
+    Username comes from the work email (numbered on collision), the account uses the work email,
+    `roleId` defaults to the system "Employee" role, and a one-time password is generated and
+    returned **once** (`mustChangePassword` is on, so it is replaced at first login). Employees
+    without a usable or unique email are skipped with the reason. At most 200 per call: repeat the
+    call for the `remaining` ones. Use `dryRun: true` to preview, `?format=csv` to download.
+    """
+    role = await _require_role(db, body.role_id or EMPLOYEE_ROLE_ID)
+    if role.id == SUPER_ADMIN_ROLE_ID:
+        raise field_error("roleId", "Super Admin accounts cannot be provisioned in bulk")
+
+    has_account = select(User.id).where(User.employee_id == Employee.id).exists()
+    stmt = (
+        select(Employee)
+        .where(Employee.status.in_(PROVISION_STATUSES), ~has_account)
+        .order_by(Employee.employee_code, Employee.id)
+    )
+    if body.employee_ids is not None:
+        stmt = stmt.where(Employee.id.in_(body.employee_ids))
+    eligible = list((await db.execute(stmt)).scalars())
+    batch, remaining = eligible[:MAX_PER_CALL], max(0, len(eligible) - MAX_PER_CALL)
+
+    skipped: list[ProvisionSkipped] = []
+    if body.employee_ids:  # say why each requested employee is not getting an account
+        wanted = set(body.employee_ids) - {e.id for e in eligible}
+        known = {
+            e.id: e for e in (await db.execute(select(Employee).where(Employee.id.in_(wanted)))).scalars()
+        }
+        linked = set((await db.execute(
+            select(User.employee_id).where(User.employee_id.in_(wanted)))).scalars())
+        for emp_id in sorted(wanted):
+            e = known.get(emp_id)
+            reason = (
+                "employee not found" if e is None
+                else "already has an account" if emp_id in linked
+                else f"status '{e.status}' is not eligible"
+            )
+            skipped.append(ProvisionSkipped(
+                employee_id=emp_id, employee_name=e.name if e else None, reason=reason))
+
+    taken_names = {u.lower() for u in (await db.execute(select(User.username))).scalars()}
+    taken_emails = {
+        u.lower() for u in (await db.execute(select(User.email).where(User.email.is_not(None)))).scalars()
+    }
+    plan: list[tuple[Employee, str, str]] = []
+    for e in batch:
+        email = (e.email or "").strip().lower()
+        if not _EMAIL_OK.match(email) or len(email) > 255:
+            skipped.append(ProvisionSkipped(employee_id=e.id, employee_name=e.name,
+                                            reason="employee has no usable email"))
+        elif email in taken_emails:
+            skipped.append(ProvisionSkipped(employee_id=e.id, employee_name=e.name,
+                                            reason="email already used by another account"))
+        else:
+            username = pick_username(email.split("@")[0], e.employee_code, taken_names)
+            taken_names.add(username)
+            taken_emails.add(email)
+            plan.append((e, username, email))
+
+    passwords: list[str | None] = [None] * len(plan)
+    users: list[User | None] = [None] * len(plan)
+    if not body.dry_run and plan:
+        passwords = [generate_password() for _ in plan]
+        hashes = await asyncio.gather(*(hash_password(p) for p in passwords))
+        users = [
+            User(username=username, name=e.name[:150], email=email, role_id=role.id, status="active",
+                 employee_id=e.id, must_change_password=True, password_hash=h)
+            for (e, username, email), h in zip(plan, hashes, strict=True)
+        ]
+        db.add_all(users)
+        try:
+            await db.commit()
+        except IntegrityError as exc:  # someone created a conflicting account meanwhile
+            await db.rollback()
+            raise AppError(409, "Accounts changed while provisioning; run it again",
+                           code="conflict") from exc
+    created = [
+        ProvisionedUser(employee_id=e.id, employee_name=e.name, user_id=u.id if u else None,
+                        username=username, email=email, temporary_password=pw)
+        for (e, username, email), u, pw in zip(plan, users, passwords, strict=True)
+    ]
+    audit("users_provisioned", actor=actor.id, created=len(created), skipped=len(skipped),
+          dry_run=body.dry_run or None, role=role.id)  # never the passwords
+
+    result = ProvisionOut(dry_run=body.dry_run, created=created, skipped=skipped, remaining=remaining)
+    if format == "csv":
+        rows = [[c.employee_id, c.employee_name, c.username, c.email, c.temporary_password, "created", ""]
+                for c in created]
+        rows += [[s.employee_id, s.employee_name, "", "", "", "skipped", s.reason] for s in skipped]
+        out = csv_response(
+            ["employeeId", "employeeName", "username", "email", "temporaryPassword", "result", "reason"],
+            rows, "provisioned-users.csv",
+        )
+        out.headers["Cache-Control"] = "no-store"
+        return out
+    response.headers["Cache-Control"] = "no-store"  # the body holds one-time passwords
+    return result

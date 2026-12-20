@@ -1,7 +1,7 @@
 async def test_me(client):
     r = await client.get("/me")
     assert r.status_code == 200
-    assert set(r.json()) == {"id", "username", "name", "role", "permissions", "mustChangePassword"}
+    assert set(r.json()) == {"id", "username", "name", "role", "permissions", "mustChangePassword", "employeeId"}
 
 
 async def test_error_shape_404(client):
