@@ -58,8 +58,11 @@ async def login(body: LoginIn, db: DB, response: Response):
             code="too_many_attempts",
         )
 
+    # `username` field accepts either the username or the account's email (emails are unique,
+    # case-insensitively, and a username never contains "@", so the two cannot collide).
+    column = User.email if "@" in username else User.username
     user = (
-        await db.execute(select(User).where(func.lower(User.username) == username))
+        await db.execute(select(User).where(func.lower(column) == username))
     ).unique().scalar_one_or_none()
     ok = await verify_password(user.password_hash if user else None, body.password)
     if user is None or not ok:

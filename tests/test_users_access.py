@@ -116,6 +116,19 @@ async def test_login_success_shape_and_last_login(anon, client):
     assert users[0]["lastLoginAt"] is not None
 
 
+async def test_login_with_email(anon, client):
+    role = await mk_role(client)
+    u = await mk_user(client, role["id"], email="Jane.Doe@Example.com")
+    for ident in (u["email"], u["email"].upper()):  # emails are case-insensitive
+        r = await anon.post("/auth/login", json={"username": ident, "password": PW})
+        assert r.status_code == 200, r.text
+        assert r.json()["user"]["id"] == u["id"]
+    r = await anon.post("/auth/login", json={"username": u["email"], "password": "wrong"})
+    assert r.status_code == 401 and err(r)["code"] == "invalid_credentials"
+    r = await anon.post("/auth/login", json={"username": "nobody@example.com", "password": PW})
+    assert r.status_code == 401
+
+
 async def test_login_failures_are_generic(anon):
     wrong = await anon.post("/auth/login", json={"username": "superadmin", "password": "nope"})
     unknown = await anon.post("/auth/login", json={"username": "ghost", "password": "nope"})
